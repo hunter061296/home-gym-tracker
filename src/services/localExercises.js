@@ -1,4 +1,8 @@
-import LIBRARY from '../data/exerciseLibrary'
+import HOME_GYM from '../data/exerciseLibrary'
+import COMMERCIAL_GYM from '../data/commercialGymExercises'
+
+// Merge both libraries so commercial gym exercises appear in search
+const ALL_EXERCISES = [...HOME_GYM, ...COMMERCIAL_GYM]
 
 export const YUHONAS_BASE =
   'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'
@@ -19,8 +23,13 @@ export const MUSCLE_GROUPS = [
 
 export const EQUIPMENT_GROUPS = [
   { label: 'Dumbbell',    value: 'dumbbell' },
+  { label: 'Barbell',     value: 'barbell' },
   { label: 'Bodyweight',  value: 'body weight' },
   { label: 'Bands',       value: 'bands' },
+  { label: 'Cable',       value: 'cable' },
+  { label: 'Machine',     value: 'machine' },
+  { label: 'Kettlebell',  value: 'kettlebell' },
+  { label: 'Other',       value: 'other' },
 ]
 
 function normalize(s) {
@@ -37,13 +46,13 @@ function matchesMuscle(ex, muscles) {
 export function searchByName(query, limit = 30) {
   const q = normalize(query)
   if (!q) return []
-  return LIBRARY
+  return ALL_EXERCISES
     .filter(ex => normalize(ex.name).includes(q))
     .slice(0, limit)
 }
 
 export function filterExercises({ query = '', muscleGroup = null, equipment = null } = {}, limit = 40) {
-  let results = LIBRARY
+  let results = ALL_EXERCISES
   if (equipment) results = results.filter(ex => normalize(ex.equipment) === normalize(equipment))
   if (muscleGroup) {
     const muscles = MUSCLE_GROUPS.find(g => g.label === muscleGroup)?.muscles || []
@@ -58,8 +67,8 @@ export function filterExercises({ query = '', muscleGroup = null, equipment = nu
 
 export function findByName(name) {
   const q = normalize(name)
-  return LIBRARY.find(ex => normalize(ex.name) === q) ||
-         LIBRARY.find(ex => normalize(ex.name).includes(q)) ||
+  return ALL_EXERCISES.find(ex => normalize(ex.name) === q) ||
+         ALL_EXERCISES.find(ex => normalize(ex.name).includes(q)) ||
          null
 }
 
