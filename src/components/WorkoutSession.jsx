@@ -11,7 +11,9 @@ export default function WorkoutSession({ session, program, history, plateIncreme
   const [timerState, setTimerState] = useState(null)
   const [, setRenderTick] = useState(0)
   const [pulseExId, setPulseExId] = useState(null)
+  const [elapsed, setElapsed] = useState(0)
   const timerRef = useRef(null)
+  const sessionStartRef = useRef(Date.now())
   const settingsRef = useRef(loadTimerSettings())
 
   const exercises = program.routines[session.routineId]?.exercises || program.routines[Object.keys(program.routines)[0]]?.exercises || []
@@ -36,6 +38,14 @@ export default function WorkoutSession({ session, program, history, plateIncreme
     if ('Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission()
     }
+  }, [])
+
+  // Session elapsed timer — updates every second
+  useEffect(() => {
+    const id = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - sessionStartRef.current) / 1000))
+    }, 1000)
+    return () => clearInterval(id)
   }, [])
 
   // Intercept Android hardware back button — show exit dialog instead of quitting
@@ -157,6 +167,9 @@ export default function WorkoutSession({ session, program, history, plateIncreme
             <div style={{ textAlign: 'center' }}>
               <h2 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{typeLabel}</h2>
               <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>{session.date}</p>
+              <p style={{ color: '#60a5fa', fontSize: 13, fontWeight: 600, margin: '2px 0 0' }}>
+                ⏱ {formatElapsed(elapsed)}
+              </p>
             </div>
             <div style={{ background: typeColor, color: '#fff', fontSize: 13, fontWeight: 700, padding: '4px 12px', borderRadius: 20 }}>
               {completedCount}/{exercises.length}
@@ -257,4 +270,12 @@ function fireNotification(t) {
   } else {
     try { new Notification('Rest complete 💪', payload) } catch (_) {}
   }
+}
+
+function formatElapsed(seconds) {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${m}:${String(s).padStart(2, '0')}`
 }
