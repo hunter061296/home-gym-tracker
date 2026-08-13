@@ -23,7 +23,6 @@ const UPPER_A = [
   {
     id: 'ua1', name: 'Incline Dumbbell Press', search: 'incline dumbbell press',
     sets: 4, reps: '8–10', tip: 'Control the descent — 2-sec lowering on every rep', notes: '',
-    svgKey: 'benchPress',
     yImages: ['Dumbbell_Bench_Press/0.jpg', 'Dumbbell_Bench_Press/1.jpg'],
     target: 'chest', secondaryMuscles: ['shoulders', 'triceps'],
     instructions: [
@@ -75,7 +74,6 @@ const UPPER_A = [
   {
     id: 'ua5', name: 'Cable Lateral Raise', search: 'cable lateral raise',
     sets: 3, reps: '10–12', tip: 'Lead with elbows, not hands — no swinging', notes: '',
-    svgKey: 'lateralRaises',
     target: 'shoulders', secondaryMuscles: ['traps'],
     instructions: [
       'Stand beside a cable machine with the pulley at the lowest setting. Grab the handle with the outside hand.',
@@ -89,8 +87,7 @@ const UPPER_A = [
   {
     id: 'ua6', name: 'Incline Dumbbell Curl', search: 'incline dumbbell curl',
     sets: 3, reps: '10–12', tip: 'Keep upper arms vertical — don\'t let them drift forward', notes: '',
-    svgKey: 'bicepCurl',
-    yImages: ['Alternate_Incline_Dumbbell_Curl/0.jpg', 'Alternate_Incline_Dumbbell_Curl/1.jpg'],
+        yImages: ['Alternate_Incline_Dumbbell_Curl/0.jpg', 'Alternate_Incline_Dumbbell_Curl/1.jpg'],
     target: 'biceps', secondaryMuscles: ['forearms'],
     instructions: [
       'Set an incline bench to ~60°. Sit back with a dumbbell in each hand, arms hanging straight down.',
@@ -103,7 +100,6 @@ const UPPER_A = [
   {
     id: 'ua7', name: 'Cable Tricep Extension', search: 'cable tricep extension',
     sets: 3, reps: '10–12', tip: 'Lock elbows at your sides — only forearms move', notes: '',
-    svgKey: 'tricepExtension',
     target: 'triceps', secondaryMuscles: [],
     instructions: [
       'Attach a straight bar or rope to a high pulley. Face the cable machine.',
@@ -121,7 +117,6 @@ const LOWER_A = [
   {
     id: 'la1', name: 'Barbell RDL', search: 'barbell romanian deadlift',
     sets: 4, reps: '6–10', tip: 'Push hips back — feel the hamstring stretch, not your lower back', notes: '',
-    svgKey: 'romanianDeadlift',
     target: 'hamstrings', secondaryMuscles: ['glutes', 'lower back'],
     instructions: [
       'Stand with the barbell in front of you, feet hip-width apart. Deadlift it to standing position.',
@@ -159,7 +154,6 @@ const LOWER_A = [
   {
     id: 'la4', name: 'Barbell Hip Thrust', search: 'barbell hip thrust',
     sets: 3, reps: '10–12', tip: '2-sec squeeze at the top — max glute activation', notes: '',
-    svgKey: 'hipThrust',
     target: 'glutes', secondaryMuscles: ['hamstrings'],
     instructions: [
       'Sit on the floor with your upper back against a bench. Place a barbell across your hips (use a pad).',
@@ -172,7 +166,6 @@ const LOWER_A = [
   {
     id: 'la5', name: 'Calf Raise (Smith Machine)', search: 'smith machine calf raise',
     sets: 3, reps: '15–30', tip: 'Full stretch at the bottom — pause 1-sec at the top', notes: '',
-    svgKey: 'calfRaise',
     target: 'calves', secondaryMuscles: [],
     instructions: [
       'Place a small step or plate on the floor under the Smith machine. Set the bar at hip height.',
@@ -198,8 +191,7 @@ const LOWER_A = [
   {
     id: 'la7', name: 'Dumbbell Hammer Curl', search: 'dumbbell hammer curl',
     sets: 2, reps: '10–12', tip: 'Neutral grip — palms face each other the whole time', notes: '',
-    svgKey: 'bicepCurl',
-    yImages: ['Alternate_Hammer_Curl/0.jpg', 'Alternate_Hammer_Curl/1.jpg'],
+        yImages: ['Alternate_Hammer_Curl/0.jpg', 'Alternate_Hammer_Curl/1.jpg'],
     target: 'biceps', secondaryMuscles: ['forearms'],
     instructions: [
       'Stand holding a dumbbell in each hand at your sides, palms facing each other (neutral grip).',
@@ -266,7 +258,6 @@ const UPPER_B = [
   {
     id: 'ub5', name: 'Cable Lateral Raise', search: 'cable lateral raise',
     sets: 3, reps: '10–12', tip: 'Same form as Upper A — constant cable tension', notes: '',
-    svgKey: 'lateralRaises',
     target: 'shoulders', secondaryMuscles: ['traps'],
     instructions: [
       'Stand beside a cable machine with the pulley at the lowest setting. Grab the handle with the outside hand.',
@@ -279,7 +270,6 @@ const UPPER_B = [
   {
     id: 'ub6', name: 'Cable Curl', search: 'cable curl',
     sets: 3, reps: '10–12', tip: 'Elbows pinned to sides — constant tension on biceps', notes: '',
-    svgKey: 'bicepCurl',
     target: 'biceps', secondaryMuscles: ['forearms'],
     instructions: [
       'Attach a straight bar to a low cable pulley. Stand facing the machine, holding the bar with an underhand grip.',
@@ -292,7 +282,6 @@ const UPPER_B = [
   {
     id: 'ub7', name: 'Tricep Pushdown', search: 'tricep pushdown',
     sets: 3, reps: '10–12', tip: 'Lock elbows at the sides — only forearms move', notes: '',
-    svgKey: 'tricepExtension',
     target: 'triceps', secondaryMuscles: [],
     instructions: [
       'Attach a straight bar or rope to a high cable pulley.',
@@ -310,7 +299,6 @@ const LOWER_B = [
   {
     id: 'lb1', name: 'Stiff-Legged Dumbbell Deadlift', search: 'stiff leg dumbbell deadlift',
     sets: 3, reps: '10–12', tip: 'Nearly straight legs — all hamstring, no quad', notes: '',
-    svgKey: 'romanianDeadlift',
     target: 'hamstrings', secondaryMuscles: ['glutes', 'lower back'],
     instructions: [
       'Stand holding a dumbbell in each hand in front of your thighs, feet hip-width apart.',
@@ -349,7 +337,6 @@ const LOWER_B = [
   {
     id: 'lb4', name: 'Lying Leg Curl (Machine)', search: 'lying leg curl machine',
     sets: 3, reps: '10–12', tip: 'Curl toward glutes — don\'t let hips lift off the pad', notes: '',
-    svgKey: 'seatedLegCurl',
     target: 'hamstrings', secondaryMuscles: ['glutes'],
     instructions: [
       'Lie face down on the lying leg curl machine with the pad against the back of your lower legs.',
@@ -362,10 +349,8 @@ const LOWER_B = [
   {
     id: 'lb5', name: 'Calf Raise (Smith Machine)', search: 'smith machine calf raise',
     sets: 3, reps: '12–25', tip: 'Slow tempo — 2-sec lowering, 1-sec pause at top', notes: '',
-    svgKey: 'calfRaise',
     target: 'calves', secondaryMuscles: [],
     instructions: [
-      'Place a step under the Smith machine. Bar rests across your upper back.',
       'Stand with the balls of your feet on the step, unrack, and let your heels drop.',
       'Rise up onto your toes as high as possible. Hold 1 second at the top.',
       'Lower slowly over 2 seconds to the full stretch position.',
@@ -389,7 +374,6 @@ const LOWER_B = [
   {
     id: 'lb7', name: 'Tricep Skull Crusher', search: 'dumbbell skull crusher',
     sets: 3, reps: '10–12', tip: 'Keep elbows pointing at the ceiling — don\'t flare', notes: '',
-    svgKey: 'tricepExtension',
     yImages: ['Decline_Dumbbell_Triceps_Extension/0.jpg', 'Decline_Dumbbell_Triceps_Extension/1.jpg'],
     target: 'triceps', secondaryMuscles: [],
     instructions: [
