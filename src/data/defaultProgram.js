@@ -37,7 +37,6 @@ const UPPER_A = [
   {
     id: 'ua2', name: 'Weighted Pull-Ups', search: 'weighted pull ups',
     sets: 4, reps: '6–9', tip: 'Add weight once you can do 9 clean reps', notes: '',
-    svgKey: 'benchPress',
     target: 'lats', secondaryMuscles: ['biceps', 'middle back'],
     instructions: [
       'Attach weight to a dip belt or hold a dumbbell between your feet.',
@@ -64,7 +63,6 @@ const UPPER_A = [
   {
     id: 'ua4', name: 'Chest-Supported Row', search: 'chest supported row',
     sets: 3, reps: '8–12', tip: 'Squeeze shoulder blades together at the top', notes: '',
-    svgKey: 'singleArmRow',
     target: 'middle back', secondaryMuscles: ['lats', 'biceps'],
     instructions: [
       'Set an incline bench to ~45°. Lie chest-down on it, holding a dumbbell in each hand, arms hanging straight down.',
@@ -136,7 +134,6 @@ const LOWER_A = [
   {
     id: 'la2', name: 'Leg Press', search: 'leg press',
     sets: 3, reps: '10–12', tip: 'Don\'t lock knees at the top — keep constant tension', notes: '',
-    svgKey: 'gobletSquat',
     target: 'quadriceps', secondaryMuscles: ['glutes', 'hamstrings'],
     instructions: [
       'Sit on the leg press machine and place your feet shoulder-width apart on the platform.',
@@ -188,7 +185,6 @@ const LOWER_A = [
   {
     id: 'la6', name: 'Hanging Leg Raise', search: 'hanging leg raise',
     sets: 2, reps: '10–12', tip: 'Keep legs straight — raise with your core, not momentum', notes: '',
-    svgKey: 'coreFinisher',
     yImages: ['Hanging_Leg_Raise/0.jpg', 'Hanging_Leg_Raise/1.jpg'],
     target: 'abdominals', secondaryMuscles: ['hip flexors'],
     instructions: [
@@ -221,7 +217,6 @@ const UPPER_B = [
   {
     id: 'ub1', name: 'Seated Cable Row', search: 'seated cable row',
     sets: 4, reps: '8–10', tip: 'Pull to your lower sternum — squeeze shoulder blades', notes: '',
-    svgKey: 'singleArmRow',
     target: 'middle back', secondaryMuscles: ['lats', 'biceps'],
     instructions: [
       'Sit at the cable row station with feet braced on the platform. Grab the handle with arms extended.',
@@ -234,7 +229,6 @@ const UPPER_B = [
   {
     id: 'ub2', name: 'Weighted Pull-Ups', search: 'weighted pull ups',
     sets: 4, reps: '8–12', tip: 'Full dead hang at the bottom — no half reps', notes: '',
-    svgKey: 'benchPress',
     target: 'lats', secondaryMuscles: ['biceps', 'middle back'],
     instructions: [
       'Attach weight to a dip belt. Grip the bar slightly wider than shoulder-width, palms away.',
@@ -247,7 +241,6 @@ const UPPER_B = [
   {
     id: 'ub3', name: 'Weighted Dips', search: 'weighted dips',
     sets: 4, reps: '8–12', tip: 'Lean forward slightly for more chest involvement', notes: '',
-    svgKey: 'floorPress',
     target: 'triceps', secondaryMuscles: ['chest', 'shoulders'],
     instructions: [
       'Get on the dip bars and support your body weight with arms locked out.',
@@ -261,7 +254,6 @@ const UPPER_B = [
   {
     id: 'ub4', name: 'Face Pulls', search: 'face pulls',
     sets: 3, reps: '10–12', tip: 'Pull to your face — externally rotate at the end', notes: '',
-    svgKey: 'bandPullApart',
     target: 'shoulders', secondaryMuscles: ['traps', 'middle back'],
     instructions: [
       'Set a cable pulley to roughly upper-chest height. Attach a rope handle.',
@@ -345,7 +337,6 @@ const LOWER_B = [
   {
     id: 'lb3', name: 'Leg Extension', search: 'leg extension machine',
     sets: 3, reps: '12–15', tip: 'Controlled tempo — avoid hard lockout at the top', notes: '',
-    svgKey: 'gobletSquat',
     target: 'quadriceps', secondaryMuscles: [],
     instructions: [
       'Sit on the leg extension machine with the pad resting on the front of your lower shins, just above the ankles.',
