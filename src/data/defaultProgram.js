@@ -141,7 +141,6 @@ const LOWER_A = [
   {
     id: 'la3', name: 'Seated Leg Curl', search: 'seated leg curl machine',
     sets: 3, reps: '10–12', tip: 'Squeeze at full contraction — 1-sec hold', notes: '',
-    svgKey: 'seatedLegCurl',
     target: 'hamstrings', secondaryMuscles: [],
     instructions: [
       'Sit on the machine with the pad against the back of your lower legs, just above the heels.',
