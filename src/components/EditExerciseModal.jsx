@@ -8,19 +8,32 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
   const [notes, setNotes] = useState(exercise.notes || '')
   const [restSeconds, setRestSeconds] = useState(exercise.restSeconds ? String(exercise.restSeconds) : '')
 
+  // Parse rep range from exercise reps (e.g. "8-12" → 8/12, "10" → 10/10)
+  const parsedRange = (() => {
+    const r = String(exercise.reps || '').match(/^(\d+)\s*[-–]\s*(\d+)$/)
+    if (r) return { min: parseInt(r[1], 10), max: parseInt(r[2], 10) }
+    const n = parseInt(exercise.reps, 10)
+    if (!isNaN(n) && n > 0) return { min: n, max: n }
+    return null
+  })()
+
   // Progressive overload state
   const overload = exercise.progressiveOverload || DEFAULT_OVERLOAD
   const [poEnabled, setPoEnabled] = useState(overload.enabled)
-  const [poType, setPoType] = useState(overload.type)
-  const [poIncrementWeight, setPoIncrementWeight] = useState(String(overload.incrementWeight))
-  const [poIncrementReps, setPoIncrementReps] = useState(String(overload.incrementReps))
+  const [poStrategy, setPoStrategy] = useState(overload.type)
+  const [poWeightIncrement, setPoWeightIncrement] = useState(String(overload.weightIncrement ?? 2.5))
+  const [poRepIncrement, setPoRepIncrement] = useState(String(overload.repIncrement ?? 1))
+  const [poRepRangeMin, setPoRepRangeMin] = useState(String(overload.repRangeMin ?? parsedRange?.min ?? 6))
+  const [poRepRangeMax, setPoRepRangeMax] = useState(String(overload.repRangeMax ?? parsedRange?.max ?? 12))
 
   const handleSave = () => {
     const parsedSets = parseInt(sets, 10)
     if (isNaN(parsedSets) || parsedSets < 1 || parsedSets > 6) return
     const parsedRest = restSeconds ? parseInt(restSeconds, 10) : undefined
-    const parsedWeightInc = parseFloat(poIncrementWeight)
-    const parsedRepsInc = parseInt(poIncrementReps, 10)
+    const parsedWeightInc = parseFloat(poWeightIncrement)
+    const parsedRepsInc = parseInt(poRepIncrement, 10)
+    const parsedRMin = parseInt(poRepRangeMin, 10)
+    const parsedRMax = parseInt(poRepRangeMax, 10)
     onSave({
       ...exercise,
       sets: parsedSets,
@@ -30,10 +43,13 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
       restSeconds: parsedRest || undefined,
       progressiveOverload: {
         enabled: poEnabled,
-        type: poType,
-        incrementWeight: isNaN(parsedWeightInc) || parsedWeightInc <= 0 ? DEFAULT_OVERLOAD.incrementWeight : parsedWeightInc,
-        incrementReps: isNaN(parsedRepsInc) || parsedRepsInc < 1 ? DEFAULT_OVERLOAD.incrementReps : parsedRepsInc,
+        type: poStrategy,
         lastIncreasedWeek: overload.lastIncreasedWeek,
+        stallCount: overload.stallCount || 0,
+        weightIncrement: isNaN(parsedWeightInc) || parsedWeightInc <= 0 ? DEFAULT_OVERLOAD.weightIncrement : parsedWeightInc,
+        repIncrement: isNaN(parsedRepsInc) || parsedRepsInc < 1 ? DEFAULT_OVERLOAD.repIncrement : parsedRepsInc,
+        repRangeMin: isNaN(parsedRMin) || parsedRMin < 1 ? DEFAULT_OVERLOAD.repRangeMin : parsedRMin,
+        repRangeMax: isNaN(parsedRMax) || parsedRMax < 1 ? DEFAULT_OVERLOAD.repRangeMax : parsedRMax,
       },
     })
     onClose()
@@ -140,64 +156,95 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
 
           {poEnabled && (
             <div>
-              {/* Overload type: weight vs reps */}
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                <button
-                  onClick={() => setPoType('weight')}
-                  style={{
-                    flex: 1, padding: '8px 0', borderRadius: 8, border: `1px solid ${poType === 'weight' ? '#0F6E56' : '#2A2A28'}`,
-                    background: poType === 'weight' ? 'rgba(15,110,86,0.2)' : 'transparent',
-                    color: poType === 'weight' ? '#34d399' : '#888780', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 36,
-                  }}
-                >
-                  ⚖️ Weight
-                </button>
-                <button
-                  onClick={() => setPoType('reps')}
-                  style={{
-                    flex: 1, padding: '8px 0', borderRadius: 8, border: `1px solid ${poType === 'reps' ? '#0F6E56' : '#2A2A28'}`,
-                    background: poType === 'reps' ? 'rgba(15,110,86,0.2)' : 'transparent',
-                    color: poType === 'reps' ? '#34d399' : '#888780', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 36,
-                  }}
-                >
-                  🔁 Reps
-                </button>
+              {/* Overload strategy: weight_first / reps_first / manual */}
+              <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
+                <StrategyBtn
+                  label="⚖️ Weight First"
+                  active={poStrategy === 'weight_first'}
+                  onClick={() => setPoStrategy('weight_first')}
+                />
+                <StrategyBtn
+                  label="🔁 Reps First"
+                  active={poStrategy === 'reps_first'}
+                  onClick={() => setPoStrategy('reps_first')}
+                />
+                <StrategyBtn
+                  label="✋ Manual"
+                  active={poStrategy === 'manual'}
+                  onClick={() => setPoStrategy('manual')}
+                />
               </div>
 
-              {poType === 'weight' ? (
+              {poStrategy === 'weight_first' && (
                 <Field label="Weight Increase (kg)">
                   <input
                     type="number"
                     min={0.5}
                     max={50}
                     step={0.5}
-                    value={poIncrementWeight}
-                    onChange={e => setPoIncrementWeight(e.target.value)}
+                    value={poWeightIncrement}
+                    onChange={e => setPoWeightIncrement(e.target.value)}
                     style={inputStyle}
                     placeholder="e.g. 2.5"
                   />
                 </Field>
-              ) : (
-                <Field label="Rep Increase">
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={poIncrementReps}
-                    onChange={e => setPoIncrementReps(e.target.value)}
-                    style={inputStyle}
-                    placeholder="e.g. 1"
-                  />
-                </Field>
               )}
 
-              <p style={{ color: '#555452', fontSize: 12, margin: '0 0 6px', lineHeight: 1.4 }}>
-                {poType === 'weight'
-                  ? `Each week, weight will increase by ${poIncrementWeight || '2.5'} kg. Old weight is kept as a fallback.`
-                  : `Each week, rep target will increase by ${poIncrementReps || '1'}.`
-                }
-              </p>
+              {poStrategy === 'reps_first' && (
+                <>
+                  <Field label="Rep Range (Min)" hint="Floor of rep target">
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      step={1}
+                      value={poRepRangeMin}
+                      onChange={e => setPoRepRangeMin(e.target.value)}
+                      style={inputStyle}
+                      placeholder="e.g. 6"
+                    />
+                  </Field>
+                  <Field label="Rep Range (Max)" hint="Ceiling of rep target">
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      step={1}
+                      value={poRepRangeMax}
+                      onChange={e => setPoRepRangeMax(e.target.value)}
+                      style={inputStyle}
+                      placeholder="e.g. 10"
+                    />
+                  </Field>
+                  <Field label="Rep Increase">
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      step={1}
+                      value={poRepIncrement}
+                      onChange={e => setPoRepIncrement(e.target.value)}
+                      style={inputStyle}
+                      placeholder="e.g. 1"
+                    />
+                  </Field>
+                </>
+              )}
+
+              {poStrategy === 'manual' && (
+                <p style={{ color: '#888780', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>
+                  You handle progression manually — no automatic suggestions.
+                </p>
+              )}
+
+              {poStrategy !== 'manual' && (
+                <p style={{ color: '#555452', fontSize: 12, margin: '0 0 6px', lineHeight: 1.4 }}>
+                  {poStrategy === 'weight_first'
+                    ? `Add ${poWeightIncrement || '2.5'}kg each week. Stalled? Switches to adding reps within range.`
+                    : `Add ${poRepIncrement || '1'} rep within ${poRepRangeMin || '6'}–${poRepRangeMax || '12'} range. Hit the ceiling? Increase weight.`
+                  }
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -210,6 +257,23 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
         </button>
       </div>
     </div>
+  )
+}
+
+function StrategyBtn({ label, active, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        flex: 1, padding: '8px 0', borderRadius: 8,
+        border: `1px solid ${active ? '#0F6E56' : '#2A2A28'}`,
+        background: active ? 'rgba(15,110,86,0.2)' : 'transparent',
+        color: active ? '#34d399' : '#888780',
+        fontSize: 12, fontWeight: 600, cursor: 'pointer', minHeight: 38, lineHeight: 1.2,
+      }}
+    >
+      {label}
+    </button>
   )
 }
 

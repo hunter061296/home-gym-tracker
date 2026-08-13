@@ -4,7 +4,7 @@ import RestTimer from './RestTimer'
 import { loadTimerSettings } from '../services/storage'
 import { getDefaultRestTime } from '../data/timerCategories'
 import { initAudioContext, playBeep } from '../services/timerAudio'
-import { isExerciseComplete, getLastPerformance } from '../utils/sets'
+import { isExerciseComplete, getLastPerformance, getProgressionPrompt } from '../utils/sets'
 
 export default function WorkoutSession({ session, program, history, plateIncrements, onUpdate, onComplete, onExit }) {
   const [confirmExit, setConfirmExit] = useState(false)
@@ -25,6 +25,13 @@ export default function WorkoutSession({ session, program, history, plateIncreme
   const lastByExercise = useMemo(() => {
     const m = {}
     for (const ex of exercises) m[ex.id] = getLastPerformance(history, ex.id)
+    return m
+  }, [history, exercises])
+
+  // Progression prompts per exercise — computed once on mount
+  const progressionPrompts = useMemo(() => {
+    const m = {}
+    for (const ex of exercises) m[ex.id] = getProgressionPrompt(ex, history)
     return m
   }, [history, exercises])
   const typeLabel = session.routineName || (session.type === 'upper' ? 'Upper Day' : 'Lower Day')
@@ -206,6 +213,7 @@ export default function WorkoutSession({ session, program, history, plateIncreme
             dayType={session.type}
             isPulsing={pulseExId === exercise.id}
             onSetComplete={(setIdx) => handleSetComplete(i, setIdx)}
+            progressionPrompt={progressionPrompts[exercise.id]}
           />
         ))}
 

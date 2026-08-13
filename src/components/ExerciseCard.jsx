@@ -5,10 +5,11 @@ import { getSetEntries, formatSetsSummary, fmtSetShort, getIsoWeek } from '../ut
 
 const ACL_FLAG_WORDS = ['squat', 'lunge', 'jump', 'lateral', 'split']
 
-export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, dayType, isPulsing, onSetComplete }) {
+export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, dayType, isPulsing, onSetComplete, progressionPrompt }) {
   const [showHowTo, setShowHowTo] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [activeSetIdx, setActiveSetIdx] = useState(null)
+  const [dismissedPrompts, setDismissedPrompts] = useState([])
 
   const sets = getSetEntries(state)
   const allDone = sets.length > 0 && sets.every(s => s.done)
@@ -28,8 +29,12 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const po = exercise.progressiveOverload
   const isOverloadActive = po?.enabled && po.lastIncreasedWeek === getIsoWeek()
   const overloadLabel = isOverloadActive
-    ? (po.type === 'weight' ? `+${po.incrementWeight}kg` : `+${po.incrementReps} reps`)
+    ? (po.type === 'weight_first' ? `+${po.weightIncrement}kg` : po.type === 'reps_first' ? `+${po.repIncrement} reps` : '⚡')
     : ''
+
+  // Progression prompt visibility
+  const isPromptDismissed = progressionPrompt && dismissedPrompts.includes(progressionPrompt.type)
+  const showPrompt = progressionPrompt && progressionPrompt.type !== 'none' && !isPromptDismissed
 
   const isAclUnsafe = dayType === 'lower' &&
     ACL_FLAG_WORDS.some(w => exercise.name.toLowerCase().includes(w))
@@ -125,6 +130,35 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
             </p>
           )}
         </div>
+
+        {/* Progression prompt banner */}
+        {showPrompt && (
+          <div style={{
+            padding: '8px 12px', borderRadius: 8, margin: '0 16px 8px',
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+              ? 'rgba(15,110,86,0.12)'
+              : progressionPrompt.type === 'stall_warning'
+                ? 'rgba(245,158,11,0.15)'
+                : 'rgba(245,158,11,0.15)',
+            borderLeft: `3px solid ${
+              progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+                ? '#0F6E56'
+                : '#f59e0b'
+            }`,
+          }}>
+            <p style={{ flex: 1, color: '#F0EEE8', fontSize: 13, margin: 0, lineHeight: 1.4 }}>
+              {progressionPrompt.message}
+            </p>
+            <button
+              onClick={() => setDismissedPrompts(p => [...p, progressionPrompt.type])}
+              style={{ width: 24, height: 24, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           {allDone && (
             <>

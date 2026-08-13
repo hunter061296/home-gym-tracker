@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements } from './services/storage'
-import { getLastPerformance, computeOverload, getOverloadTarget } from './utils/sets'
+import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate } from './services/storage'
+import { getLastPerformance, computeOverload, getOverloadTarget, getProgressionPrompt, checkDeloadDue } from './utils/sets'
 // SCHEDULE removed — schedule now lives in program.schedule
 import HomeScreen from './components/HomeScreen'
 import WorkoutSession from './components/WorkoutSession'
@@ -77,11 +77,15 @@ export default function App() {
       const lastPerf = getLastPerformance(history, e.id)
 
       // 1. Check if we should bump the week counter
-      const overload = computeOverload(e, lastPerf)
+      const overload = computeOverload(e, lastPerf, history)
       if (overload) {
         const updatedEx = {
           ...e,
-          progressiveOverload: { ...e.progressiveOverload, lastIncreasedWeek: overload.lastIncreasedWeek },
+          progressiveOverload: {
+            ...e.progressiveOverload,
+            lastIncreasedWeek: overload.lastIncreasedWeek,
+            stallCount: overload.stallCount ?? e.progressiveOverload?.stallCount ?? 0,
+          },
         }
         const r = updatedProgram.routines[routineId]
         const exIdx = r.exercises.findIndex(x => x.id === e.id)
@@ -93,7 +97,10 @@ export default function App() {
         }
       }
 
-      // 2. Always pre-fill with per-set overload targets
+      // 2. Compute progression prompt for this exercise
+      const prompt = getProgressionPrompt(e, history)
+
+      // 3. Always pre-fill with per-set overload targets
       const targets = getOverloadTarget(e, lastPerf)
 
       const sets = Array.from({ length: e.sets }, (_, i) => {
@@ -105,7 +112,7 @@ export default function App() {
         }
       })
 
-      return { id: e.id, name: e.name, sets }
+      return { id: e.id, name: e.name, sets, progressionPrompt: prompt }
     })
 
     if (programChanged) {
@@ -135,6 +142,14 @@ export default function App() {
     const newHistory = [record, ...history]
     setHistory(newHistory)
     saveHistory(newHistory)
+
+    // Check if deload is due
+    const deload = checkDeloadDue(newHistory, loadDeloadDate())
+    if (deload.due) {
+      // Will be handled by HomeScreen banner — but also show toast here
+      setTimeout(() => pushToast('Consider a deload week — you\'ve earned it 💪'), 500)
+    }
+
     setCompletedSession(record)
     setView('complete')
   }
@@ -160,7 +175,11 @@ export default function App() {
       if (overload) {
         const updatedEx = {
           ...e,
-          progressiveOverload: { ...e.progressiveOverload, lastIncreasedWeek: overload.lastIncreasedWeek },
+          progressiveOverload: {
+            ...e.progressiveOverload,
+            lastIncreasedWeek: overload.lastIncreasedWeek,
+            stallCount: overload.stallCount ?? e.progressiveOverload?.stallCount ?? 0,
+          },
         }
         const r = updatedProgram.routines[routineId]
         const exIdx = r.exercises.findIndex(x => x.id === e.id)

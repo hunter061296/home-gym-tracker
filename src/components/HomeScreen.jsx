@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
-import { loadBodyweight } from '../services/storage'
+import { loadBodyweight, loadDeloadDate, saveDeloadDate, loadDeloadAcknowledged, saveDeloadAcknowledged } from '../services/storage'
 import MiniChart from './MiniChart'
+import { checkDeloadDue } from '../utils/sets'
 
 function greeting() {
   const h = new Date().getHours()
@@ -40,6 +41,27 @@ export default function HomeScreen({ onStartWorkout, onLogWorkout, history, prog
   const bwPrev = bodyweight[bodyweight.length - 2]
   const bwDelta = bwCurrent && bwPrev ? bwCurrent.weight - bwPrev.weight : null
 
+  // Deload banner state
+  const [deloadInfo, setDeloadInfo] = useState({ due: false, weeksSinceDeload: 0, message: '' })
+  const [deloadDismissed, setDeloadDismissed] = useState(false)
+  useEffect(() => {
+    const ack = loadDeloadAcknowledged()
+    if (ack) {
+      const ackDate = new Date(ack + 'T12:00:00')
+      const twoWeeks = 14 * 86400000
+      if (Date.now() - ackDate < twoWeeks) {
+        setDeloadDismissed(true)
+        return
+      }
+    }
+    setDeloadInfo(checkDeloadDue(history, loadDeloadDate()))
+  }, [history])
+
+  const handleDeloadDismiss = () => {
+    setDeloadDismissed(true)
+    saveDeloadAcknowledged(new Date().toISOString().slice(0, 10))
+  }
+
   const handleLog = (t) => {
     onLogWorkout(t)
     setConfirmLog(null)
@@ -56,7 +78,24 @@ export default function HomeScreen({ onStartWorkout, onLogWorkout, history, prog
         <p style={{ color: '#555452', fontSize: 13 }}>15kg dumbbells · bench · bands · ACL-safe</p>
       </div>
 
-      {/* Today's card */}
+      {/* Deload banner */}
+        {deloadInfo.due && !deloadDismissed && (
+          <div style={{ padding: '12px 16px', borderRadius: 12, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', marginBottom: 16, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+            <span style={{ fontSize: 20, flexShrink: 0, lineHeight: 1 }}>🔄</span>
+            <div style={{ flex: 1 }}>
+              <p style={{ color: '#fbbf24', fontSize: 13, fontWeight: 700, margin: '0 0 4px' }}>Deload Suggested</p>
+              <p style={{ color: '#F0EEE8', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>{deloadInfo.message}</p>
+              <button
+                onClick={handleDeloadDismiss}
+                style={{ background: 'rgba(245,158,11,0.2)', color: '#fbbf24', fontSize: 12, fontWeight: 600, padding: '6px 14px', borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', cursor: 'pointer', minHeight: 32 }}
+              >
+                Dismiss for 2 weeks
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Today's card */}
       <div style={{ borderRadius: 14, border: `1px solid ${cfg.border}`, background: cfg.bg, padding: 20, marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
           <div>

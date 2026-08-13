@@ -8,10 +8,13 @@ export const TYPE_CONFIG = {
 
 export const DEFAULT_OVERLOAD = {
   enabled: false,
-  type: 'weight',
-  incrementWeight: 2.5,
-  incrementReps: 1,
+  type: 'weight_first',
   lastIncreasedWeek: null,
+  stallCount: 0,
+  weightIncrement: 2.5,
+  repIncrement: 1,
+  repRangeMin: 6,
+  repRangeMax: 12,
 }
 
 // Helper to add default progressive overload field to any exercise

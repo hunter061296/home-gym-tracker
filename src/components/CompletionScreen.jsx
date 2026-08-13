@@ -1,4 +1,5 @@
-import { doneCount, totalSets as countSets, isExerciseComplete, formatSetsSummary } from '../utils/sets'
+import { useState, useEffect } from 'react'
+import { doneCount, totalSets as countSets, isExerciseComplete, formatSetsSummary, getProgressionPrompt } from '../utils/sets'
 import { detectPRs } from '../utils/stats'
 
 export default function CompletionScreen({ session, program, history, onDone }) {
@@ -6,6 +7,16 @@ export default function CompletionScreen({ session, program, history, onDone }) 
   const totalSets = session.exerciseStates.reduce((s, e) => s + doneCount(e), 0)
   const completedExs = session.exerciseStates.filter(isExerciseComplete).length
   const prs = detectPRs(history, session.id)
+
+  // Progression prompts for next time
+  const [prompts, setPrompts] = useState([])
+  useEffect(() => {
+    const nextPrompts = exercises.map(ex => ({
+      ...getProgressionPrompt(ex, history),
+      exerciseName: ex.name,
+    })).filter(p => p.type !== 'none' && p.type !== 'deload_suggested')
+    setPrompts(nextPrompts)
+  }, [exercises, history])
 
   return (
     <div style={{ minHeight: '100dvh', background: '#0F0F0E', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
@@ -39,6 +50,28 @@ export default function CompletionScreen({ session, program, history, onDone }) 
                   <span style={{ color: '#fbbf24', fontSize: 14, fontWeight: 700, flexShrink: 0 }}>
                     {fmtKg(pr.weight)}kg{pr.reps ? ` × ${pr.reps}` : ''}
                   </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Next time suggestions */}
+      {prompts.length > 0 && (
+        <div style={{ padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+          <div style={{ background: 'rgba(15,110,86,0.1)', border: '1px solid rgba(15,110,86,0.3)', borderRadius: 14, padding: 16 }}>
+            <p style={{ color: '#34d399', fontSize: 13, fontWeight: 700, margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>📈 Next Workout</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {prompts.slice(0, 4).map((p, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <span style={{ color: '#34d399', fontSize: 14, flexShrink: 0, marginTop: 1 }}>
+                    {p.type === 'increase_weight' ? '⚡' : p.type === 'increase_reps' ? '📊' : '💡'}
+                  </span>
+                  <div>
+                    <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 500, margin: 0 }}>{p.exerciseName}</p>
+                    <p style={{ color: '#888780', fontSize: 12, margin: '2px 0 0' }}>{p.message}</p>
+                  </div>
                 </div>
               ))}
             </div>

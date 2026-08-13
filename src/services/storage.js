@@ -1,5 +1,34 @@
 import { DEFAULT_PROGRAM, DEFAULT_OVERLOAD } from '../data/defaultProgram'
 
+// Migrate old progressiveOverload config ({ type: 'weight'|'reps', incrementWeight, ... })
+// to the new 3-strategy format (type: 'weight_first'|'reps_first'|'manual').
+function migrateOverloadConfig(po) {
+  if (!po) return { ...DEFAULT_OVERLOAD }
+
+  // Already new format — ensure all fields exist
+  if (po.type !== 'weight' && po.type !== 'reps') {
+    return {
+      ...DEFAULT_OVERLOAD,
+      ...po,
+      stallCount: po.stallCount ?? 0,
+      repRangeMin: po.repRangeMin ?? 6,
+      repRangeMax: po.repRangeMax ?? 12,
+    }
+  }
+
+  // Old format migration
+  return {
+    enabled: po.enabled ?? false,
+    type: po.type === 'weight' ? 'weight_first' : 'reps_first',
+    lastIncreasedWeek: po.lastIncreasedWeek ?? null,
+    stallCount: 0,
+    weightIncrement: po.incrementWeight ?? DEFAULT_OVERLOAD.weightIncrement,
+    repIncrement: po.incrementReps ?? DEFAULT_OVERLOAD.repIncrement,
+    repRangeMin: po.repRangeMin ?? 6,
+    repRangeMax: po.repRangeMax ?? 12,
+  }
+}
+
 export const DEFAULT_TIMER_SETTINGS = {
   autoStart: true,
   vibration: true,
@@ -37,11 +66,14 @@ export function saveAclMode(v) {
 // Fields we always sync from DEFAULT_PROGRAM for built-in exercises so they stay current.
 const SYNC_FIELDS = ['instructions', 'target', 'secondaryMuscles', 'yImages', 'svgKey']
 
-// Ensure every exercise has a progressiveOverload field (for migration from old data)
+// Ensure every exercise has a progressiveOverload field, migrating old formats.
 function ensureOverloadField(exercises) {
   return exercises.map(ex => {
-    if (ex.progressiveOverload) return ex
-    return { ...ex, progressiveOverload: { ...DEFAULT_OVERLOAD } }
+    if (!ex.progressiveOverload) {
+      return { ...ex, progressiveOverload: { ...DEFAULT_OVERLOAD } }
+    }
+    const migrated = migrateOverloadConfig(ex.progressiveOverload)
+    return { ...ex, progressiveOverload: migrated }
   })
 }
 
@@ -149,6 +181,15 @@ export function loadBodyweight() {
 
 export function saveBodyweight(arr) {
   localStorage.setItem('bodyweight_log', JSON.stringify(arr))
+}
+
+// ── Deload banner acknowledgment ─────────────────────────────────────────────
+const DELOAD_ACK_KEY = 'deload_banner_acknowledged'
+export function loadDeloadAcknowledged() {
+  try { return localStorage.getItem(DELOAD_ACK_KEY) } catch { return null }
+}
+export function saveDeloadAcknowledged(dateStr) {
+  localStorage.setItem(DELOAD_ACK_KEY, dateStr)
 }
 
 // ── Export / Import (full backup) ────────────────────────────────────────────
