@@ -11,7 +11,7 @@ export default defineConfig({
       manifest: {
         name: 'Home Gym Tracker',
         short_name: 'Gym',
-        description: 'Personal home gym workout tracker — ACL-safe, 15kg dumbbells',
+        description: 'Personal home gym workout tracker',
         theme_color: '#0F0F0E',
         background_color: '#0F0F0E',
         display: 'standalone',
@@ -38,15 +38,6 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
         runtimeCaching: [
-          {
-            // Cache WorkoutX GIFs for 7 days
-            urlPattern: /^https:\/\/api\.workoutxapp\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'workout-gifs',
-              expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 7 },
-            },
-          },
           {
             // Cache free-exercise-db images
             urlPattern: /^https:\/\/raw\.githubusercontent\.com\/.*/i,

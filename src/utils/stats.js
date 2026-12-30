@@ -1,5 +1,5 @@
 // Strength stats derived from per-set history. See [[project-home-gym-set-logging]].
-import { getSetEntries } from './sets'
+import { getSetEntries, exerciseKey, findExerciseState } from './sets'
 
 // Epley estimated 1-rep max for a single set.
 export function e1rm(weight, reps) {
@@ -48,10 +48,10 @@ export function volume(state) {
 }
 
 // Chronological (oldest→newest) series of an exercise across history.
-export function exerciseSeries(history, exerciseId) {
+export function exerciseSeries(history, exercise) {
   const points = []
   for (const session of history || []) {
-    const st = session.exerciseStates?.find(s => s.id === exerciseId)
+    const st = findExerciseState(session, exercise)
     if (!st) continue
     const bs = bestSet(st)
     const tw = topWeight(st)
@@ -68,12 +68,13 @@ export function exerciseSeries(history, exerciseId) {
   return points.reverse() // history is newest-first
 }
 
-// Exercises that appear anywhere in history, newest-first, deduped by id.
+// Exercises that appear anywhere in history, newest-first, one entry per exercise.
 export function exercisesInHistory(history) {
   const seen = new Map()
   for (const session of history || []) {
     for (const st of session.exerciseStates || []) {
-      if (!seen.has(st.id)) seen.set(st.id, { id: st.id, name: st.name, lastDate: session.date })
+      const key = exerciseKey(st)
+      if (!seen.has(key)) seen.set(key, { key, id: st.id, name: st.name, lastDate: session.date })
     }
   }
   return [...seen.values()]
@@ -91,7 +92,7 @@ export function detectPRs(history, sessionId) {
     if (!curBest) continue
     let priorBest = 0
     for (const ps of prior) {
-      const pst = ps.exerciseStates?.find(x => x.id === st.id)
+      const pst = findExerciseState(ps, st)
       const pb = pst && bestSet(pst)
       if (pb && pb.e1rm > priorBest) priorBest = pb.e1rm
     }

@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { EXERCISE_SVGS } from './ExerciseSVGs'
 import { getGifUrl, getYuhonaImages } from '../data/exerciseImages'
-import { getSetEntries, formatSetsSummary, fmtSetShort, getIsoWeek } from '../utils/sets'
+import { kneeTag } from '../data/kneeSafety'
+import { getSetEntries, formatSetsSummary, fmtSetShort } from '../utils/sets'
 
-const ACL_FLAG_WORDS = ['squat', 'lunge', 'jump', 'lateral', 'split']
 
-export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, dayType, isPulsing, onSetComplete, progressionPrompt }) {
+export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, aclMode, isPulsing, onSetComplete, progressionPrompt }) {
   const [showHowTo, setShowHowTo] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [activeSetIdx, setActiveSetIdx] = useState(null)
@@ -25,19 +25,16 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const target = exercise.target || ''
   const secondary = exercise.secondaryMuscles || []
 
-  // Progressive overload detection
+  // Flag exercises whose pre-filled targets went up this session
   const po = exercise.progressiveOverload
-  const isOverloadActive = po?.enabled && po.lastIncreasedWeek === getIsoWeek()
-  const overloadLabel = isOverloadActive
-    ? (po.type === 'weight_first' ? `+${po.weightIncrement}kg` : po.type === 'reps_first' ? `+${po.repIncrement} reps` : '⚡')
-    : ''
+  const isOverloadActive = progressionPrompt?.type === 'increase_weight' || progressionPrompt?.type === 'increase_reps'
+  const overloadLabel = progressionPrompt?.type === 'increase_weight' ? `+${po?.weightIncrement || 2.5}kg` : `+${po?.repIncrement || 1} rep`
 
   // Progression prompt visibility
   const isPromptDismissed = progressionPrompt && dismissedPrompts.includes(progressionPrompt.type)
   const showPrompt = progressionPrompt && progressionPrompt.type !== 'none' && !isPromptDismissed
 
-  const isAclUnsafe = dayType === 'lower' &&
-    ACL_FLAG_WORDS.some(w => exercise.name.toLowerCase().includes(w))
+  const knee = aclMode ? kneeTag(exercise) : null
 
   const updateSet = (i, patch) => {
     const next = sets.map((s, idx) => idx === i ? { ...s, ...patch } : s)
@@ -111,11 +108,10 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         <div style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
             <h3 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{exercise.name}</h3>
-            {dayType === 'lower' && (
-              <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(15,110,86,0.25)', color: '#34d399', fontWeight: 600 }}>🦵 Knee-safe</span>
-            )}
-            {isAclUnsafe && (
-              <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(217,119,6,0.25)', color: '#fbbf24', fontWeight: 600 }}>⚠️ Check form</span>
+            {knee && (
+              <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(217,119,6,0.25)', color: '#fbbf24', fontWeight: 600 }}>
+                {knee === 'avoid' ? '⚠️ High knee load' : '⚠️ Check knee'}
+              </span>
             )}
             {isOverloadActive && (
               <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(217,119,6,0.25)', color: '#fbbf24', fontWeight: 600 }}>
@@ -131,34 +127,6 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           )}
         </div>
 
-        {/* Progression prompt banner */}
-        {showPrompt && (
-          <div style={{
-            padding: '8px 12px', borderRadius: 8, margin: '0 16px 8px',
-            display: 'flex', alignItems: 'center', gap: 8,
-            background: progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
-              ? 'rgba(15,110,86,0.12)'
-              : progressionPrompt.type === 'stall_warning'
-                ? 'rgba(245,158,11,0.15)'
-                : 'rgba(245,158,11,0.15)',
-            borderLeft: `3px solid ${
-              progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
-                ? '#0F6E56'
-                : '#f59e0b'
-            }`,
-          }}>
-            <p style={{ flex: 1, color: '#F0EEE8', fontSize: 13, margin: 0, lineHeight: 1.4 }}>
-              {progressionPrompt.message}
-            </p>
-            <button
-              onClick={() => setDismissedPrompts(p => [...p, progressionPrompt.type])}
-              style={{ width: 24, height: 24, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
-              aria-label="Dismiss"
-            >
-              ×
-            </button>
-          </div>
-        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           {allDone && (
             <>
@@ -172,6 +140,35 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           )}
         </div>
       </div>
+
+      {/* Progression prompt banner */}
+      {showPrompt && (
+        <div style={{
+          padding: '8px 12px', borderRadius: 8, margin: '0 16px 8px',
+          display: 'flex', alignItems: 'center', gap: 8,
+          background: progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+            ? 'rgba(15,110,86,0.12)'
+            : progressionPrompt.type === 'stall_warning'
+              ? 'rgba(245,158,11,0.15)'
+              : 'rgba(245,158,11,0.15)',
+          borderLeft: `3px solid ${
+            progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+              ? '#0F6E56'
+              : '#f59e0b'
+          }`,
+        }}>
+          <p style={{ flex: 1, color: '#F0EEE8', fontSize: 13, margin: 0, lineHeight: 1.4 }}>
+            {progressionPrompt.message}
+          </p>
+          <button
+            onClick={() => setDismissedPrompts(p => [...p, progressionPrompt.type])}
+            style={{ width: 24, height: 24, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            aria-label="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Illustration: local GIF > yuhonas animated JPGs > SVG > placeholder */}
       <div style={{ height: 200, background: '#111', overflow: 'hidden', position: 'relative' }}>
@@ -200,10 +197,12 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
       </a>
 
       {/* Tip */}
-      <div style={{ margin: '12px 16px 8px', padding: '10px 12px', borderRadius: 8, background: 'rgba(15,110,86,0.12)', borderLeft: '3px solid #0F6E56' }}>
-        <p style={{ color: '#F0EEE8', fontSize: 13, margin: 0 }}>{exercise.tip}</p>
-        {exercise.notes && <p style={{ color: '#888780', fontSize: 12, margin: '4px 0 0' }}>Note: {exercise.notes}</p>}
-      </div>
+      {(exercise.tip || exercise.notes) && (
+        <div style={{ margin: '12px 16px 8px', padding: '10px 12px', borderRadius: 8, background: 'rgba(15,110,86,0.12)', borderLeft: '3px solid #0F6E56' }}>
+          {exercise.tip && <p style={{ color: '#F0EEE8', fontSize: 13, margin: 0 }}>{exercise.tip}</p>}
+          {exercise.notes && <p style={{ color: '#888780', fontSize: 12, margin: '4px 0 0' }}>Note: {exercise.notes}</p>}
+        </div>
+      )}
 
       {/* Sets — per-set weight + reps logging */}
       <div style={{ padding: '10px 16px 14px' }}>

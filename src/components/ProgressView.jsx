@@ -18,17 +18,17 @@ export default function ProgressView({ history }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {exercises.map(ex => {
-        const series = exerciseSeries(history, ex.id)
+        const series = exerciseSeries(history, ex)
         const withWeight = series.filter(p => p.e1rm > 0)
         const best = withWeight.reduce((m, p) => Math.max(m, p.e1rm), 0)
         const bestTop = series.reduce((m, p) => Math.max(m, p.topWeight), 0)
-        const isOpen = openId === ex.id
+        const isOpen = openId === ex.key
         const sessionCount = series.length
 
         return (
-          <div key={ex.id} style={{ background: '#1C1C1A', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2A28' }}>
+          <div key={ex.key} style={{ background: '#1C1C1A', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2A28' }}>
             <button
-              onClick={() => setOpenId(isOpen ? null : ex.id)}
+              onClick={() => setOpenId(isOpen ? null : ex.key)}
               style={{ width: '100%', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minHeight: 44 }}
             >
               <div style={{ flex: 1, minWidth: 0 }}>

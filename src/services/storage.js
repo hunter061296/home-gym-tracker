@@ -143,6 +143,19 @@ export function saveHistory(h) {
   localStorage.setItem('workout_history', JSON.stringify(h))
 }
 
+// ── Workout in progress: saved after every change so a refresh can't lose it ──
+export function loadActiveSession() {
+  try {
+    const s = JSON.parse(localStorage.getItem('active_session'))
+    return Array.isArray(s?.exercises) && Array.isArray(s?.exerciseStates) ? s : null
+  } catch { return null }
+}
+
+export function saveActiveSession(s) {
+  if (s) localStorage.setItem('active_session', JSON.stringify(s))
+  else localStorage.removeItem('active_session')
+}
+
 export function loadDeloadDate() {
   return localStorage.getItem('last_deload_date')
 }

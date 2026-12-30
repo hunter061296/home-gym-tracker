@@ -1,5 +1,5 @@
 // One-time script: pull exercises from WorkoutX API and bundle locally.
-// Run: node scripts/fetchExercises.mjs
+// Run: WORKOUTX_KEY=... node scripts/fetchExercises.mjs
 // Outputs: src/data/exerciseLibrary.js + downloads GIFs to public/gifs/
 
 import { writeFileSync, existsSync, mkdirSync } from 'fs'
@@ -11,7 +11,8 @@ const ROOT = join(__dir, '..')
 const GIF_DIR = join(ROOT, 'public', 'gifs')
 
 const BASE = 'https://api.workoutxapp.com/v1'
-const KEY = 'wx_419d7e78264b999296d35cf96668bd7494ddf9f97b2998c295e17771'
+const KEY = process.env.WORKOUTX_KEY
+if (!KEY) throw new Error('Set WORKOUTX_KEY to run this script')
 const HEADERS = { 'X-WorkoutX-Key': KEY }
 
 // Equipment relevant to the user's home gym

@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import { doneCount, totalSets as countSets, isExerciseComplete, formatSetsSummary, getProgressionPrompt } from '../utils/sets'
 import { detectPRs } from '../utils/stats'
 
-export default function CompletionScreen({ session, program, history, onDone }) {
-  const exercises = program.routines[session.routineId]?.exercises || program.routines[Object.keys(program.routines)[0]]?.exercises || []
+export default function CompletionScreen({ session, history, onDone }) {
+  const exercises = session.exercises
   const totalSets = session.exerciseStates.reduce((s, e) => s + doneCount(e), 0)
   const completedExs = session.exerciseStates.filter(isExerciseComplete).length
   const prs = detectPRs(history, session.id)

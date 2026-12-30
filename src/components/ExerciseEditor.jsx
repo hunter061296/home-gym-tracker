@@ -260,7 +260,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
                 {ex.name}
                 {ex.progressiveOverload?.enabled && (
                   <span style={{ marginLeft: 6, fontSize: 11, padding: '1px 6px', borderRadius: 10, background: 'rgba(15,110,86,0.2)', color: '#34d399', fontWeight: 700, verticalAlign: 'middle' }}>
-                    ⚡{ex.progressiveOverload.type === 'weight' ? `+${ex.progressiveOverload.incrementWeight}kg` : `+${ex.progressiveOverload.incrementReps}reps`}
+                    ⚡{overloadBadge(ex.progressiveOverload)}
                   </span>
                 )}
               </p>
@@ -362,6 +362,12 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
       )}
     </div>
   )
+}
+
+function overloadBadge(po) {
+  if (po.type === 'weight_first') return `+${po.weightIncrement}kg`
+  if (po.type === 'reps_first') return `+${po.repIncrement} rep${po.repIncrement === 1 ? '' : 's'}`
+  return ' Manual'
 }
 
 // ── Sub-components ─────────────────────────────────────────────────────────

@@ -4,27 +4,27 @@ import RestTimer from './RestTimer'
 import { loadTimerSettings } from '../services/storage'
 import { getDefaultRestTime } from '../data/timerCategories'
 import { initAudioContext, playBeep } from '../services/timerAudio'
-import { isExerciseComplete, getLastPerformance, getProgressionPrompt } from '../utils/sets'
+import { isExerciseComplete, doneCount, getLastPerformance, getProgressionPrompt } from '../utils/sets'
 
-export default function WorkoutSession({ session, program, history, plateIncrements, onUpdate, onComplete, onExit }) {
+export default function WorkoutSession({ session, history, plateIncrements, aclMode, onUpdate, onComplete, onLeave, onDiscard }) {
   const [confirmExit, setConfirmExit] = useState(false)
   const [timerState, setTimerState] = useState(null)
   const [, setRenderTick] = useState(0)
   const [pulseExId, setPulseExId] = useState(null)
   const [elapsed, setElapsed] = useState(0)
   const timerRef = useRef(null)
-  const sessionStartRef = useRef(Date.now())
   const settingsRef = useRef(loadTimerSettings())
 
-  const exercises = program.routines[session.routineId]?.exercises || program.routines[Object.keys(program.routines)[0]]?.exercises || []
+  const exercises = session.exercises
   const completedCount = session.exerciseStates.filter(isExerciseComplete).length
   const allDone = completedCount === exercises.length
+  const setsDone = session.exerciseStates.reduce((n, s) => n + doneCount(s), 0)
   const progress = completedCount / exercises.length
 
   // Most recent logged performance per exercise — for the "last time" reference.
   const lastByExercise = useMemo(() => {
     const m = {}
-    for (const ex of exercises) m[ex.id] = getLastPerformance(history, ex.id)
+    for (const ex of exercises) m[ex.id] = getLastPerformance(history, ex)
     return m
   }, [history, exercises])
 
@@ -50,7 +50,7 @@ export default function WorkoutSession({ session, program, history, plateIncreme
   // Session elapsed timer — updates every second
   useEffect(() => {
     const id = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - sessionStartRef.current) / 1000))
+      setElapsed(Math.floor((Date.now() - session.startTime) / 1000))
     }, 1000)
     return () => clearInterval(id)
   }, [])
@@ -210,7 +210,7 @@ export default function WorkoutSession({ session, program, history, plateIncreme
             lastPerformance={lastByExercise[exercise.id]}
             plateIncrements={plateIncrements}
             onUpdateState={s => updateState(exercise.id, s)}
-            dayType={session.type}
+            aclMode={aclMode}
             isPulsing={pulseExId === exercise.id}
             onSetComplete={(setIdx) => handleSetComplete(i, setIdx)}
             progressionPrompt={progressionPrompts[exercise.id]}
@@ -225,9 +225,19 @@ export default function WorkoutSession({ session, program, history, plateIncreme
             🎉 Complete Workout
           </button>
         ) : (
-          <p style={{ textAlign: 'center', color: '#555452', fontSize: 14, paddingBottom: 32 }}>
-            {exercises.length - completedCount} exercise{exercises.length - completedCount !== 1 ? 's' : ''} remaining
-          </p>
+          <div style={{ textAlign: 'center', paddingBottom: 32 }}>
+            <p style={{ color: '#888780', fontSize: 14, margin: '0 0 12px' }}>
+              {exercises.length - completedCount} exercise{exercises.length - completedCount !== 1 ? 's' : ''} remaining
+            </p>
+            {setsDone > 0 && (
+              <button
+                onClick={() => onComplete(session)}
+                style={{ width: '100%', padding: '14px 0', borderRadius: 14, background: 'transparent', color: '#F0EEE8', fontSize: 15, fontWeight: 600, border: '1px solid #3a3a38', cursor: 'pointer', minHeight: 44 }}
+              >
+                Finish now · keep {setsDone} set{setsDone !== 1 ? 's' : ''}
+              </button>
+            )}
+          </div>
         )}
       </div>
 
@@ -246,16 +256,26 @@ export default function WorkoutSession({ session, program, history, plateIncreme
       {confirmExit && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.75)', padding: '0 24px' }}>
           <div style={{ width: '100%', maxWidth: 360, background: '#1C1C1A', borderRadius: 16, padding: 24, border: '1px solid #2A2A28' }}>
-            <h3 style={{ color: '#F0EEE8', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Exit workout?</h3>
-            <p style={{ color: '#888780', fontSize: 14, marginBottom: 24 }}>Your progress won't be saved.</p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setConfirmExit(false)} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Keep Going</button>
-              <button onClick={onExit} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#DC2626', color: '#fff', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Exit</button>
+            <h3 style={{ color: '#F0EEE8', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Leave workout?</h3>
+            <p style={{ color: '#888780', fontSize: 14, marginBottom: 20 }}>Your sets are saved. You can resume from Home.</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <DialogBtn onClick={() => setConfirmExit(false)} background="#0F6E56">Keep going</DialogBtn>
+              <DialogBtn onClick={onLeave}>Leave and resume later</DialogBtn>
+              {setsDone > 0 && <DialogBtn onClick={() => onComplete(session)}>Finish now</DialogBtn>}
+              <DialogBtn onClick={onDiscard} background="transparent" color="#f87171">Discard workout</DialogBtn>
             </div>
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+function DialogBtn({ onClick, background = '#2A2A28', color = '#F0EEE8', children }) {
+  return (
+    <button onClick={onClick} style={{ width: '100%', padding: '12px 0', borderRadius: 10, background, color, fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>
+      {children}
+    </button>
   )
 }
 
