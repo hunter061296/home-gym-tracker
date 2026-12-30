@@ -26,10 +26,10 @@ export default function MuscleVolume({ history, program }) {
               <div style={{ position: 'absolute', top: 7, left: 0, height: 14, width: `${(r.sets / max) * 100}%`, background: '#199e70', borderRadius: '0 4px 4px 0' }} />
               <div style={{ position: 'absolute', top: 0, bottom: 0, left: guideAt, borderLeft: '1px solid #6b6a64' }} />
             </div>
-            <span style={{ width: 34, color: r.sets ? '#F0EEE8' : '#888780', fontSize: 13, fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(r.sets)}</span>
+            <span style={{ width: 34, color: r.sets ? '#F0EEE8' : '#A3A199', fontSize: 13, fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{fmt(r.sets)}</span>
           </div>
         ))}
-        <p style={{ color: '#888780', fontSize: 12, margin: '14px 0 0', lineHeight: 1.5 }}>
+        <p style={{ color: '#A3A199', fontSize: 12, margin: '14px 0 0', lineHeight: 1.5 }}>
           The line marks {GUIDE} sets a week, a common target for building muscle. Fewer still helps. A set counts as 1 for the main muscle and ½ for each helping muscle. Warm-ups don't count.
         </p>
       </div>

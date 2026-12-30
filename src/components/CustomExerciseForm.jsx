@@ -39,7 +39,7 @@ export default function CustomExerciseForm({ exercise, initialName = '', onSaved
     <Sheet title={exercise ? 'Edit your exercise' : 'Create your own exercise'} onClose={onClose}>
       <FieldLabel>Name</FieldLabel>
       <input value={name} disabled={!!exercise} onChange={e => setName(e.target.value)} placeholder="e.g. Landmine Press" aria-label="Exercise name" style={{ ...inputStyle, opacity: exercise ? 0.6 : 1 }} />
-      {exercise && <p style={{ color: '#888780', fontSize: 12, margin: '6px 0 0' }}>The name can't change, because your history is linked to it.</p>}
+      {exercise && <p style={{ color: '#A3A199', fontSize: 12, margin: '6px 0 0' }}>The name can't change, because your history is linked to it.</p>}
       {taken && <p style={{ color: '#fbbf24', fontSize: 13, margin: '6px 0 0' }}>"{taken.name}" is already in the library.</p>}
       <FieldLabel>Main muscle</FieldLabel>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

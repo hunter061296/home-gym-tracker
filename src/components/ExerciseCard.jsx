@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { EXERCISE_SVGS } from './ExerciseSVGs'
-import { getGifUrl, getYuhonaImages } from '../data/exerciseImages'
+import { useLayoutEffect, useRef, useState } from 'react'
+import ExerciseMedia from './ExerciseMedia'
 import { usesBands, measureFor, equipmentFor } from '../services/localExercises'
 import { loadPlateSettings } from '../services/storage'
 import { warmupSets } from '../utils/warmup'
@@ -29,9 +28,6 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const prevFor = (i) => (sets[i].warmup ? null : lastPerformance?.sets?.[workingIndex(i)])
 
   const instructions = exercise.instructions || []
-  const gifUrl = getGifUrl(exercise)
-  const yuhonaImgs = !gifUrl ? getYuhonaImages(exercise) : null
-  const SVGIcon = (!gifUrl && !yuhonaImgs && exercise.svgKey) ? EXERCISE_SVGS[exercise.svgKey] : null
 
   const target = exercise.target || ''
   const secondary = exercise.secondaryMuscles || []
@@ -95,10 +91,16 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
     updateSet(i, { weight: String(value) })
   }
 
+  // Folding a card you've scrolled into would leave you lost further down the page
+  const card = useRef(null)
+  useLayoutEffect(() => {
+    if (collapsed && card.current.getBoundingClientRect().top < 120) card.current.parentElement.scrollIntoView({ block: 'start' })
+  }, [collapsed])
+
   // Completed + collapsed → compact row
   if (allDone && collapsed) {
     return (
-      <div style={{ background: '#1C1C1A', border: '1px solid #22C55E', borderRadius: 12, padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div ref={card} className="reveal" style={{ background: '#1C1C1A', border: '1px solid #22C55E', borderRadius: 12, padding: '12px 16px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12 }}>
         <div style={{ width: 24, height: 24, borderRadius: '50%', background: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Check size={12} />
         </div>
@@ -107,10 +109,10 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
             {exercise.name}
             {progressionPrompt?.badge && <span style={{ marginLeft: 6, fontSize: 10, color: '#fbbf24', fontWeight: 700 }}>⚡</span>}
           </p>
-          {formatSetsSummary(state) && <p style={{ color: '#888780', fontSize: 12, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatSetsSummary(state)}</p>}
+          {formatSetsSummary(state) && <p style={{ color: '#A3A199', fontSize: 12, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatSetsSummary(state)}</p>}
         </div>
         <span style={{ color: '#22C55E', fontSize: 12, flexShrink: 0 }}>{doneSets}/{totalCount}</span>
-        <button onClick={() => setCollapsed(false)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <button onClick={() => setCollapsed(false)} aria-label="Show exercise" style={{ width: 40, height: 40, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#A3A199', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="6,9 12,15 18,9" /></svg>
         </button>
       </div>
@@ -118,7 +120,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   }
 
   return (
-    <div style={{
+    <div ref={card} style={{
       background: '#1C1C1A',
       border: `1px solid ${allDone ? '#22C55E' : '#2A2A28'}`,
       borderRadius: 12, marginBottom: 16, overflow: 'hidden',
@@ -142,10 +144,10 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
               </span>
             )}
           </div>
-          <p style={{ color: '#0F6E56', fontSize: 14, fontWeight: 600, margin: 0 }}>{exercise.sets} set{exercise.sets === 1 ? '' : 's'} × {exercise.reps}</p>
+          <p style={{ color: '#34d399', fontSize: 14, fontWeight: 600, margin: 0 }}>{exercise.sets} set{exercise.sets === 1 ? '' : 's'} × {exercise.reps}</p>
           {exercise.swappedFrom && <p style={{ color: '#34d399', fontSize: 12, margin: '2px 0 0' }}>Instead of {exercise.swappedFrom}</p>}
           {target && (
-            <p style={{ color: '#888780', fontSize: 12, margin: '2px 0 0', textTransform: 'capitalize' }}>
+            <p style={{ color: '#A3A199', fontSize: 12, margin: '2px 0 0', textTransform: 'capitalize' }}>
               {target}{secondary.length > 0 ? ` · ${secondary.slice(0, 2).join(', ')}` : ''}
             </p>
           )}
@@ -157,7 +159,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
               <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#22C55E', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Check size={14} />
               </div>
-              <button onClick={() => setCollapsed(true)} style={{ width: 32, height: 32, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => setCollapsed(true)} aria-label="Fold exercise" style={{ width: 40, height: 40, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#A3A199', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="18,15 12,9 6,15" /></svg>
               </button>
             </>
@@ -186,7 +188,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           </p>
           <button
             onClick={() => setDismissedPrompts(p => [...p, progressionPrompt.type])}
-            style={{ width: 24, height: 24, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+            style={{ width: 24, height: 24, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#A3A199', fontSize: 14, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
             aria-label="Dismiss"
           >
             ×
@@ -194,27 +196,14 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         </div>
       )}
 
-      {/* Illustration: local GIF > yuhonas animated JPGs > SVG > placeholder */}
-      <div style={{ height: 200, background: '#111', overflow: 'hidden', position: 'relative' }}>
-        {gifUrl ? (
-          <GifImage src={gifUrl} name={exercise.name} />
-        ) : yuhonaImgs ? (
-          <AnimatedJpg urls={yuhonaImgs} name={exercise.name} />
-        ) : SVGIcon ? (
-          <div style={{ height: '100%', padding: 8 }}><SVGIcon /></div>
-        ) : (
-          <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ fontSize: 40 }}>🏋️</span>
-          </div>
-        )}
-      </div>
+      <ExerciseMedia exercise={exercise} height={200} />
 
       {/* YouTube search link — always visible */}
       <a
         href={`https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + ' exercise form')}`}
         target="_blank"
         rel="noopener noreferrer"
-        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', color: '#888780', fontSize: 12, textDecoration: 'none', borderBottom: '1px solid #2A2A28' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', color: '#A3A199', fontSize: 12, textDecoration: 'none', borderBottom: '1px solid #2A2A28' }}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="#DC2626"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1C24 15.9 24 12 24 12s0-3.9-.5-5.8z"/><polygon fill="white" points="9.75,15.02 15.5,12 9.75,8.98"/></svg>
         Watch on YouTube
@@ -224,15 +213,15 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
       {(exercise.tip || exercise.notes) && (
         <div style={{ margin: '12px 16px 8px', padding: '10px 12px', borderRadius: 8, background: 'rgba(15,110,86,0.12)', borderLeft: '3px solid #0F6E56' }}>
           {exercise.tip && <p style={{ color: '#F0EEE8', fontSize: 13, margin: 0 }}>{exercise.tip}</p>}
-          {exercise.notes && <p style={{ color: '#888780', fontSize: 12, margin: '4px 0 0' }}>Note: {exercise.notes}</p>}
+          {exercise.notes && <p style={{ color: '#A3A199', fontSize: 12, margin: '4px 0 0' }}>Note: {exercise.notes}</p>}
         </div>
       )}
 
       {/* Sets — per-set weight + reps logging */}
       <div style={{ padding: '10px 16px 14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 8 }}>
-          <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', flex: 1, margin: 0 }}>Sets</p>
-          <span style={{ color: '#888780', fontSize: 12 }}>{doneSets}/{totalCount}</span>
+          <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', flex: 1, margin: 0 }}>Sets</p>
+          <span style={{ color: '#A3A199', fontSize: 12 }}>{doneSets}/{totalCount}</span>
         </div>
 
         {weighted && !allDone && (
@@ -244,11 +233,11 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
 
         {/* Column labels */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 0 4px' }}>
-          <span style={{ width: 26, color: '#555452', fontSize: 11, textAlign: 'center' }}>#</span>
-          <span style={{ flex: 1, color: '#555452', fontSize: 11 }}>
+          <span style={{ width: 26, color: '#8A8880', fontSize: 11, textAlign: 'center' }}>#</span>
+          <span style={{ flex: 1, color: '#8A8880', fontSize: 11 }}>
             {lastPerformance ? `Prev · ${fmtDate(lastPerformance.date)}` : 'Prev'}
           </span>
-          {fields.map(f => <span key={f.key} style={{ width: f.width, color: '#888780', fontSize: 11, textAlign: 'center', flexShrink: 0 }}>{f.label}</span>)}
+          {fields.map(f => <span key={f.key} style={{ width: f.width, color: '#A3A199', fontSize: 11, textAlign: 'center', flexShrink: 0 }}>{f.label}</span>)}
           {measure === 'time' && <span style={{ width: 74, flexShrink: 0 }} />}
           <span style={{ width: 40 }} />
         </div>
@@ -259,7 +248,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           const isNext = isPulsing && i === nextSetIdx
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <div style={{ width: 26, height: 36, borderRadius: 8, background: s.done ? 'rgba(34,197,94,0.12)' : '#0F0F0E', border: `1px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.done ? '#22C55E' : isNext ? '#0F6E56' : '#888780', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
+              <div style={{ width: 26, height: 36, borderRadius: 8, background: s.done ? 'rgba(34,197,94,0.12)' : '#0F0F0E', border: `1px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.done ? '#22C55E' : isNext ? '#34d399' : '#A3A199', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
                 {s.warmup ? 'W' : workingIndex(i) + 1}
               </div>
               {s.warmup ? (
@@ -267,7 +256,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
                   ✕ Remove
                 </button>
               ) : (
-                <span style={{ flex: 1, color: '#555452', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ flex: 1, color: '#8A8880', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {prev ? fmtSet(prev, true) : '—'}
                 </span>
               )}
@@ -281,15 +270,10 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
                 style={{
                   width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
                   border: `2px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`,
-                  background: s.done ? '#22C55E' : '#0F0F0E', color: s.done ? '#fff' : '#888780',
+                  background: s.done ? '#22C55E' : '#0F0F0E', color: s.done ? '#fff' : '#A3A199',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-                  animation: isNext ? 'setGlow 1s ease-in-out infinite' : 'none',
-                  transition: 'transform 100ms, border-color 300ms',
+                  animation: s.done ? 'tick 260ms ease-out' : isNext ? 'setGlow 1s ease-in-out infinite' : 'none',
                 }}
-                onMouseDown={e => e.currentTarget.style.transform = 'scale(0.9)'}
-                onMouseUp={e => e.currentTarget.style.transform = 'scale(1)'}
-                onTouchStart={e => e.currentTarget.style.transform = 'scale(0.9)'}
-                onTouchEnd={e => e.currentTarget.style.transform = 'scale(1)'}
               >
                 <Check size={15} />
               </button>
@@ -299,8 +283,8 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
 
         {/* Quick-fill weight chips (customizable in Settings) */}
         {weighted && plateIncrements.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', padding: '4px 0 2px' }}>
-            <span style={{ color: '#555452', fontSize: 11, flexShrink: 0 }}>kg</span>
+          <div className="hscroll" style={{ alignItems: 'center', gap: 6, paddingBlock: '4px 2px' }}>
+            <span style={{ color: '#8A8880', fontSize: 11, flexShrink: 0 }}>kg</span>
             {plateIncrements.map(inc => (
               <button
                 key={inc}
@@ -317,7 +301,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <button
             onClick={addSet}
-            style={{ flex: 1, padding: '9px 0', borderRadius: 8, border: '1px dashed #2A2A28', background: 'transparent', color: '#888780', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }}
+            style={{ flex: 1, padding: '9px 0', borderRadius: 8, border: '1px dashed #2A2A28', background: 'transparent', color: '#A3A199', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }}
           >
             + Add set
           </button>
@@ -325,7 +309,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
             <button
               onClick={removeLastSet}
               aria-label="Remove last set"
-              style={{ width: 44, borderRadius: 8, border: '1px solid #2A2A28', background: 'transparent', color: '#888780', fontSize: 18, cursor: 'pointer', minHeight: 40 }}
+              style={{ width: 44, borderRadius: 8, border: '1px solid #2A2A28', background: 'transparent', color: '#A3A199', fontSize: 18, cursor: 'pointer', minHeight: 40 }}
             >
               −
             </button>
@@ -347,18 +331,18 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         <div style={{ padding: '0 16px 16px' }}>
           <button
             onClick={() => setShowHowTo(!showHowTo)}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#0F6E56', fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, minHeight: 44 }}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#34d399', fontSize: 13, fontWeight: 600, background: 'none', border: 'none', cursor: 'pointer', padding: 0, minHeight: 44 }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
             How To
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ transform: showHowTo ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }}><polyline points="6,9 12,15 18,9"/></svg>
           </button>
           {showHowTo && (
-            <ol style={{ margin: '10px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <ol className="reveal" style={{ margin: '10px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
               {instructions.map((step, i) => (
                 <li key={i} style={{ display: 'flex', gap: 10 }}>
                   <span style={{ flexShrink: 0, width: 20, height: 20, borderRadius: '50%', background: '#0F6E56', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: '#fff' }}>{i + 1}</span>
-                  <p style={{ color: '#888780', fontSize: 13, lineHeight: 1.5, margin: 0 }}>{step}</p>
+                  <p style={{ color: '#A3A199', fontSize: 13, lineHeight: 1.5, margin: 0 }}>{step}</p>
                 </li>
               ))}
             </ol>
@@ -370,42 +354,6 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
 }
 
 const changeBtn = { flex: '1 1 40%', padding: '9px 0', borderRadius: 8, border: 'none', background: '#2A2A28', color: '#F0EEE8', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }
-
-function AnimatedJpg({ urls, name }) {
-  return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <img src={urls[0]} alt={name} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', animation: 'exImg0 1.6s steps(1) infinite' }} />
-      {urls[1] && <img src={urls[1]} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', animation: 'exImg1 1.6s steps(1) infinite' }} />}
-    </div>
-  )
-}
-
-function GifImage({ src, name }) {
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState(false)
-
-  return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      {!loaded && !error && (
-        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(90deg,#1C1C1A 25%,#2A2A28 50%,#1C1C1A 75%)', backgroundSize: '200% 100%', animation: 'shimmer 1.4s infinite' }} />
-      )}
-      {error ? (
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <span style={{ fontSize: 32 }}>🏋️</span>
-          <span style={{ color: '#555452', fontSize: 12 }}>{name}</span>
-        </div>
-      ) : (
-        <img
-          src={src}
-          alt={name}
-          onLoad={() => setLoaded(true)}
-          onError={() => setError(true)}
-          style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: loaded ? 1 : 0, transition: 'opacity 300ms' }}
-        />
-      )}
-    </div>
-  )
-}
 
 function Check({ size = 14 }) {
   return (

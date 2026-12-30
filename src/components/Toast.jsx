@@ -1,7 +1,7 @@
 export function ToastContainer({ toasts }) {
   if (!toasts.length) return null
   return (
-    <div style={{ position: 'fixed', top: 16, left: 0, right: 0, zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, pointerEvents: 'none' }}>
+    <div style={{ position: 'fixed', top: 'calc(16px + env(safe-area-inset-top))', left: 0, right: 0, zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, pointerEvents: 'none' }}>
       {toasts.map(t => (
         <div
           key={t.id}
@@ -14,7 +14,7 @@ export function ToastContainer({ toasts }) {
             fontSize: 14,
             fontWeight: 500,
             boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
-            animation: 'slideDown 0.2s ease-out',
+            animation: 'revealDown 0.2s ease-out',
           }}
         >
           {t.msg}

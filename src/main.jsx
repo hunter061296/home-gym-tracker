@@ -30,6 +30,9 @@ class ErrorBoundary extends React.Component {
   }
 }
 
+// iOS only shows the pressed state of buttons when the page listens for touches
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>

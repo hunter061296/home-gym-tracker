@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate, saveDeloadDate, loadDeloadPlan, saveDeloadPlan, loadDeloadSettings, saveDeloadSettings, loadGyms, saveGyms, loadActiveSession, saveActiveSession } from './services/storage'
 import { getLastPerformance, exerciseKey } from './utils/sets'
 import { deloadStatus, toDay } from './utils/deload'
@@ -11,6 +11,7 @@ import CompletionScreen from './components/CompletionScreen'
 import HistoryTab from './components/HistoryTab'
 import ExerciseEditor from './components/ExerciseEditor'
 import SettingsTab from './components/SettingsTab'
+import { closeTopOverlay, guardBack } from './utils/overlays'
 import { ToastContainer } from './components/Toast'
 
 export default function App() {
@@ -73,8 +74,9 @@ export default function App() {
   const updateAclMode = (v) => { setAclMode(v); saveAclMode(v) }
   const updatePlateIncrements = (v) => { setPlateIncrements(v); savePlateIncrements(v) }
 
+  const toastId = useRef(0)
   const pushToast = (msg, type = 'info') => {
-    const id = Date.now()
+    const id = ++toastId.current
     setToasts(ts => [...ts, { id, msg, type }])
     setTimeout(() => setToasts(ts => ts.filter(t => t.id !== id)), 3000)
   }
@@ -85,9 +87,10 @@ export default function App() {
   useEffect(() => {
     if (view !== 'tabs') return
     // Push one state so the first back press fires popstate instead of closing
-    window.history.pushState({ gymExit: true }, '')
+    guardBack()
 
     const handlePop = () => {
+      if (closeTopOverlay()) return guardBack()
       if (!backWarnedRef.current) {
         // First press — show toast, mark warned; do NOT push again so second press closes
         backWarnedRef.current = true
@@ -95,7 +98,7 @@ export default function App() {
         // Re-arm after 2s if user doesn't press again
         backTimerRef.current = setTimeout(() => {
           backWarnedRef.current = false
-          window.history.pushState({ gymExit: true }, '')
+          guardBack()
         }, 2000)
       }
       // Second press within 2s: warned is true, we do nothing → browser closes PWA
@@ -109,8 +112,11 @@ export default function App() {
     }
   }, [view])
 
-  // Each screen opens at its top
-  useEffect(() => { window.scrollTo(0, 0) }, [tab, view])
+  // Each screen opens at its top, before it is painted
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [tab, view])
+
+  // Tapping the tab you're on goes back to its top
+  const openTab = (t) => (t === tab ? window.scrollTo({ top: 0, behavior: 'smooth' }) : setTab(t))
 
   const updateProgram = (p) => {
     setProgram(p)
@@ -258,7 +264,7 @@ export default function App() {
     <div style={{ minHeight: '100dvh', background: '#0F0F0E', display: 'flex', flexDirection: 'column', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       <ToastContainer toasts={toasts} />
 
-      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 64 }}>
+      <div key={tab} className="screen" style={{ flex: 1, padding: 'env(safe-area-inset-top) 0 calc(80px + env(safe-area-inset-bottom))' }}>
         {tab === 'home' && <HomeScreen activeSession={session} onResume={() => setView('workout')} onDiscard={discardWorkout} onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} gym={gym} gyms={gyms} onPickGym={(id) => updateGyms({ ...gymState, activeId: id })} onEditGyms={() => setTab('settings')} todaysPlan={todaysPlan} deload={deload} onPlanDeload={() => setPlanningDeload(true)} onEndDeload={endDeload} />}
         {tab === 'history' && <HistoryTab history={history} program={program} onClear={() => updateHistory([])} onSaveSession={saveSession} onDeleteSession={(id) => { updateHistory(history.filter(h => h.id !== id)); pushToast('Workout deleted') }} />}
         {tab === 'program' && <ExerciseEditor program={program} onUpdateProgram={updateProgram} onAddToast={pushToast} aclMode={aclMode} gym={gym} />}
@@ -268,12 +274,12 @@ export default function App() {
       {planningDeload && <DeloadSheet defaultStyle={deloadSettings.style} onStart={startDeload} onClose={() => setPlanningDeload(false)} />}
 
       {/* Bottom nav */}
-      <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, height: 64, background: '#1C1C1A', borderTop: '1px solid #2A2A28', display: 'flex', zIndex: 50 }}>
-        <NavBtn active={tab === 'home'} onClick={() => setTab('home')} label="Home" icon={<HomeIcon />} />
-        <NavBtn active={tab === 'history'} onClick={() => setTab('history')} label="History" icon={<HistoryIcon />} />
+      <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, paddingBottom: 'env(safe-area-inset-bottom)', background: '#1C1C1A', borderTop: '1px solid #2A2A28', display: 'flex', zIndex: 50 }}>
+        <NavBtn active={tab === 'home'} onClick={() => openTab('home')} label="Home" icon={<HomeIcon />} />
+        <NavBtn active={tab === 'history'} onClick={() => openTab('history')} label="History" icon={<HistoryIcon />} />
         <WorkoutNavBtn todayRoutineId={todayRoutineId} onStart={() => (session ? setView('workout') : startWorkout(todayRoutineId))} resuming={!!session} />
-        <NavBtn active={tab === 'program'} onClick={() => setTab('program')} label="Program" icon={<ProgramIcon />} />
-        <NavBtn active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" icon={<SettingsIcon />} />
+        <NavBtn active={tab === 'program'} onClick={() => openTab('program')} label="Program" icon={<ProgramIcon />} />
+        <NavBtn active={tab === 'settings'} onClick={() => openTab('settings')} label="Settings" icon={<SettingsIcon />} />
       </nav>
     </div>
   )
@@ -283,7 +289,8 @@ function NavBtn({ active, onClick, label, icon }) {
   return (
     <button
       onClick={onClick}
-      style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, background: 'none', border: 'none', cursor: 'pointer', color: active ? '#0F6E56' : '#888780', fontSize: 10, fontWeight: 500, minHeight: 64 }}
+      aria-current={active ? 'page' : undefined}
+      style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, background: 'none', border: 'none', cursor: 'pointer', color: active ? '#34d399' : '#A3A199', fontSize: 10, fontWeight: 500, minHeight: 64 }}
     >
       {icon}
       {label}
@@ -299,11 +306,11 @@ function WorkoutNavBtn({ todayRoutineId, onStart, resuming }) {
       style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, background: 'none', border: 'none', cursor: isRestDay ? 'default' : 'pointer', minHeight: 64 }}
     >
       <div style={{ width: 42, height: 42, borderRadius: '50%', background: isRestDay ? '#2A2A28' : '#0F6E56', display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: -14 }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isRestDay ? '#555452' : '#fff'} strokeWidth="2.5" strokeLinecap="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={isRestDay ? '#8A8880' : '#fff'} strokeWidth="2.5" strokeLinecap="round">
           <polygon points="5,3 19,12 5,21"/>
         </svg>
       </div>
-      <span style={{ fontSize: 10, fontWeight: 500, color: isRestDay ? '#555452' : '#0F6E56', marginTop: -2 }}>
+      <span style={{ fontSize: 10, fontWeight: 500, color: isRestDay ? '#8A8880' : '#34d399', marginTop: -2 }}>
         {resuming ? 'Resume' : isRestDay ? 'Rest' : 'Workout'}
       </span>
     </button>

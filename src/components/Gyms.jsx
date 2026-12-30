@@ -6,13 +6,13 @@ const HOME_KIT = ['bands', 'pullup_bar']
 
 export function GymPicker({ gyms, activeId, onPick, onEdit }) {
   return (
-    <div style={{ display: 'flex', gap: 8, overflowX: 'auto', alignItems: 'center', marginBottom: 20 }}>
+    <div className="hscroll" style={{ gap: 8, alignItems: 'center', marginBottom: 20 }}>
       {gyms.map(g => (
         <Chip key={g.id} active={g.id === activeId} onClick={() => onPick(g.id)}>
           {g.kind === 'home' ? '🏠' : '🏋️'} {g.name}
         </Chip>
       ))}
-      <button onClick={onEdit} style={{ flexShrink: 0, background: 'none', border: 'none', color: '#888780', fontSize: 13, cursor: 'pointer', minHeight: 36, padding: '0 6px' }}>Edit gyms</button>
+      <button onClick={onEdit} style={{ flexShrink: 0, background: 'none', border: 'none', color: '#A3A199', fontSize: 13, cursor: 'pointer', minHeight: 36, padding: '0 6px' }}>Edit gyms</button>
     </div>
   )
 }
@@ -30,9 +30,9 @@ export function GymList({ gyms, activeId, onSave, onDelete }) {
           <span style={{ fontSize: 20 }}>{g.kind === 'home' ? '🏠' : '🏋️'}</span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', color: '#F0EEE8', fontSize: 15, fontWeight: 600 }}>{g.name}</span>
-            <span style={{ display: 'block', color: '#888780', fontSize: 13, marginTop: 2 }}>{describe(g.equipment)}</span>
+            <span style={{ display: 'block', color: '#A3A199', fontSize: 13, marginTop: 2 }}>{describe(g.equipment)}</span>
           </span>
-          <span style={{ color: '#888780', fontSize: 13 }}>Edit</span>
+          <span style={{ color: '#A3A199', fontSize: 13 }}>Edit</span>
         </button>
       ))}
       <Btn onClick={addGym}>+ Add a gym</Btn>
