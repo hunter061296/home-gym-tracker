@@ -11,6 +11,7 @@ export default function CompletionScreen({ session, history, onDone }) {
   // Progression prompts for next time
   const [prompts, setPrompts] = useState([])
   useEffect(() => {
+    if (session.deload) return // next session's targets don't follow from an easy week
     const nextPrompts = exercises.map(ex => ({
       ...getProgressionPrompt(ex, history),
       exerciseName: ex.name,
@@ -23,7 +24,7 @@ export default function CompletionScreen({ session, history, onDone }) {
       {/* Hero */}
       <div style={{ padding: '48px 24px 24px', textAlign: 'center' }}>
         <div style={{ fontSize: 64, marginBottom: 12 }}>💪</div>
-        <h1 style={{ color: '#F0EEE8', fontSize: 30, fontWeight: 700, marginBottom: 6 }}>Workout Done!</h1>
+        <h1 style={{ color: '#F0EEE8', fontSize: 30, fontWeight: 700, marginBottom: 6 }}>{session.deload ? 'Deload session done!' : 'Workout Done!'}</h1>
         <p style={{ color: '#888780', fontSize: 15 }}>
           {new Date(session.completedAt).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>

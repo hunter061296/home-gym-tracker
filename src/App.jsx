@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate, loadActiveSession, saveActiveSession } from './services/storage'
-import { getLastPerformance, getOverloadTarget, checkDeloadDue } from './utils/sets'
+import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate, saveDeloadDate, loadDeloadPlan, saveDeloadPlan, loadDeloadSettings, saveDeloadSettings, loadGyms, saveGyms, loadActiveSession, saveActiveSession } from './services/storage'
+import { getLastPerformance, exerciseKey } from './utils/sets'
+import { deloadStatus, toDay } from './utils/deload'
+import { planWorkout, startingState } from './utils/session'
+import { DeloadSheet } from './components/Deload'
 // SCHEDULE removed — schedule now lives in program.schedule
 import HomeScreen from './components/HomeScreen'
 import WorkoutSession from './components/WorkoutSession'
@@ -20,6 +23,52 @@ export default function App() {
   const [toasts, setToasts] = useState([])
   const [aclMode, setAclMode] = useState(loadAclMode)
   const [plateIncrements, setPlateIncrements] = useState(loadPlateIncrements)
+
+  const [gymState, setGymState] = useState(loadGyms)
+  const [deloadPlan, setDeloadPlan] = useState(loadDeloadPlan)
+  const [deloadSettings, setDeloadSettings] = useState(loadDeloadSettings)
+  const [planningDeload, setPlanningDeload] = useState(false)
+
+  // ── Gyms ──
+  const { gyms } = gymState
+  const gym = gyms.find(g => g.id === gymState.activeId) || gyms[0]
+  const updateGyms = (next) => { setGymState(next); saveGyms(next) }
+  const saveGym = (g) => updateGyms({
+    ...gymState,
+    gyms: gyms.some(x => x.id === g.id) ? gyms.map(x => (x.id === g.id ? g : x)) : [...gyms, g],
+  })
+  const deleteGym = (id) => updateGyms({ ...gymState, gyms: gyms.filter(g => g.id !== id) })
+  // Remember a replacement, so this gym uses it next time too
+  const rememberSwap = (gymId, original, replacement) => {
+    const g = gyms.find(x => x.id === gymId)
+    if (g) saveGym({ ...g, swaps: { ...g.swaps, [exerciseKey({ name: original })]: replacement } })
+  }
+
+  // ── Deload ──
+  const planStarted = deloadPlan && deloadPlan.start <= toDay()
+  const deload = deloadStatus({
+    plan: deloadPlan,
+    lastDeload: planStarted ? deloadPlan.start : loadDeloadDate(),
+    settings: deloadSettings,
+    history,
+    program,
+  })
+  const activeDeload = deload.phase === 'active' ? deloadPlan : null
+  const updateDeloadPlan = (p) => { setDeloadPlan(p); saveDeloadPlan(p) }
+  const startDeload = (plan) => {
+    if (planStarted) saveDeloadDate(deloadPlan.start) // keep the previous one on record
+    updateDeloadPlan(plan)
+    setPlanningDeload(false)
+    pushToast(plan.start === toDay() ? 'Deload week started' : 'Deload week scheduled')
+  }
+  const endDeload = () => {
+    // Cancelled before it did anything, or cut short from today
+    updateDeloadPlan(deloadPlan.start >= toDay() ? null : { ...deloadPlan, end: toDay() })
+    pushToast('Back to normal training')
+  }
+  const updateDeloadSettings = (s) => { setDeloadSettings(s); saveDeloadSettings(s) }
+
+  const todaysPlan = (routine) => planWorkout(routine, { gym, aclMode, deload: activeDeload })
 
   const updateAclMode = (v) => { setAclMode(v); saveAclMode(v) }
   const updatePlateIncrements = (v) => { setPlateIncrements(v); savePlateIncrements(v) }
@@ -60,6 +109,9 @@ export default function App() {
     }
   }, [view])
 
+  // Each screen opens at its top
+  useEffect(() => { window.scrollTo(0, 0) }, [tab, view])
+
   const updateProgram = (p) => {
     setProgram(p)
     saveProgram(p)
@@ -75,16 +127,7 @@ export default function App() {
     const routine = program.routines[routineId]
     if (!routine) return
 
-    const exerciseStates = routine.exercises.map(e => {
-      const targets = getOverloadTarget(e, getLastPerformance(history, e))
-      const sets = Array.from({ length: e.sets }, (_, i) => ({
-        weight: targets?.[i]?.weight ?? '',
-        reps: targets?.[i]?.reps ?? '',
-        done: false,
-      }))
-      return { id: e.id, name: e.name, sets }
-    })
-
+    const exercises = todaysPlan(routine)
     const newSession = {
       routineId,
       routineName: routine.name,
@@ -92,8 +135,11 @@ export default function App() {
       startTime: Date.now(),
       date: new Date().toLocaleDateString('en-CA'),
       // Snapshot, so editing the program can't disturb a workout in progress
-      exercises: routine.exercises,
-      exerciseStates,
+      exercises,
+      exerciseStates: exercises.map(e => startingState(e, history, activeDeload)),
+      gymId: gym.id,
+      gymName: gym.name,
+      ...(activeDeload && { deload: activeDeload.style }),
     }
     updateSession(newSession)
     setView('workout')
@@ -114,13 +160,6 @@ export default function App() {
     saveHistory(newHistory)
     updateSession(null)
 
-    // Check if deload is due
-    const deload = checkDeloadDue(newHistory, loadDeloadDate())
-    if (deload.due) {
-      // Will be handled by HomeScreen banner — but also show toast here
-      setTimeout(() => pushToast('Consider a deload week — you\'ve earned it 💪'), 500)
-    }
-
     setCompletedSession({ ...record, exercises })
     setView('complete')
   }
@@ -135,7 +174,11 @@ export default function App() {
     if (!routine) return
     const now = Date.now()
 
-    const exerciseStates = routine.exercises.map(e => {
+    const exerciseStates = todaysPlan(routine).map(e => {
+      if (activeDeload) {
+        const state = startingState(e, history, activeDeload)
+        return { ...state, sets: state.sets.map(s => ({ ...s, done: true })) }
+      }
       const last = getLastPerformance(history, e)
       return {
         id: e.id,
@@ -158,6 +201,9 @@ export default function App() {
       completedAt: now,
       duration: 60,
       loggedManually: true,
+      gymId: gym.id,
+      gymName: gym.name,
+      ...(activeDeload && { deload: activeDeload.style }),
       exerciseStates,
     }
     const next = [record, ...history]
@@ -182,6 +228,8 @@ export default function App() {
           history={history}
           plateIncrements={plateIncrements}
           aclMode={aclMode}
+          gym={gyms.find(g => g.id === session.gymId) || gym}
+          onRememberSwap={rememberSwap}
           onUpdate={updateSession}
           onComplete={finishWorkout}
           onLeave={() => setView('tabs')}
@@ -202,11 +250,13 @@ export default function App() {
       <ToastContainer toasts={toasts} />
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 64 }}>
-        {tab === 'home' && <HomeScreen activeSession={session} onResume={() => setView('workout')} onDiscard={discardWorkout} onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} />}
+        {tab === 'home' && <HomeScreen activeSession={session} onResume={() => setView('workout')} onDiscard={discardWorkout} onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} gym={gym} gyms={gyms} onPickGym={(id) => updateGyms({ ...gymState, activeId: id })} onEditGyms={() => setTab('settings')} todaysPlan={todaysPlan} deload={deload} onPlanDeload={() => setPlanningDeload(true)} onEndDeload={endDeload} />}
         {tab === 'history' && <HistoryTab history={history} onClear={() => { saveHistory([]); setHistory([]) }} />}
-        {tab === 'program' && <ExerciseEditor program={program} onUpdateProgram={updateProgram} onAddToast={pushToast} aclMode={aclMode} />}
-        {tab === 'settings' && <SettingsTab onResetProgram={() => { updateProgram(resetToDefault()); pushToast('Program reset to defaults') }} history={history} aclMode={aclMode} onAclModeChange={updateAclMode} plateIncrements={plateIncrements} onPlateIncrementsChange={updatePlateIncrements} onToast={pushToast} />}
+        {tab === 'program' && <ExerciseEditor program={program} onUpdateProgram={updateProgram} onAddToast={pushToast} aclMode={aclMode} gym={gym} />}
+        {tab === 'settings' && <SettingsTab gyms={gyms} activeGymId={gym.id} onSaveGym={saveGym} onDeleteGym={deleteGym} deload={deload} deloadSettings={deloadSettings} onDeloadSettings={updateDeloadSettings} onPlanDeload={() => setPlanningDeload(true)} onEndDeload={endDeload} onResetProgram={() => { updateProgram(resetToDefault()); pushToast('Program reset to defaults') }} aclMode={aclMode} onAclModeChange={updateAclMode} plateIncrements={plateIncrements} onPlateIncrementsChange={updatePlateIncrements} onToast={pushToast} />}
       </div>
+
+      {planningDeload && <DeloadSheet defaultStyle={deloadSettings.style} onStart={startDeload} onClose={() => setPlanningDeload(false)} />}
 
       {/* Bottom nav */}
       <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, height: 64, background: '#1C1C1A', borderTop: '1px solid #2A2A28', display: 'flex', zIndex: 50 }}>

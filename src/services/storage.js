@@ -1,4 +1,10 @@
 import { DEFAULT_PROGRAM, DEFAULT_OVERLOAD } from '../data/defaultProgram'
+import { ALL_EQUIPMENT } from '../data/equipment'
+
+function readJson(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
+}
+const writeJson = (key, value) => localStorage.setItem(key, JSON.stringify(value))
 
 // Migrate old progressiveOverload config ({ type: 'weight'|'reps', incrementWeight, ... })
 // to the new 3-strategy format (type: 'weight_first'|'reps_first'|'manual').
@@ -205,6 +211,31 @@ export function saveDeloadAcknowledged(dateStr) {
   localStorage.setItem(DELOAD_ACK_KEY, dateStr)
 }
 
+// ── Deload: plan = { start, end, style } with 'YYYY-MM-DD' dates (end is exclusive) ──
+export const loadDeloadPlan = () => readJson('deload_plan', null)
+export const saveDeloadPlan = (p) => writeJson('deload_plan', p)
+export const DEFAULT_DELOAD_SETTINGS = { everyWeeks: 6, style: 'both', remind: true }
+export const loadDeloadSettings = () => ({ ...DEFAULT_DELOAD_SETTINGS, ...readJson('deload_settings', {}) })
+export const saveDeloadSettings = (s) => writeJson('deload_settings', s)
+
+// ── Gyms: swaps maps an exercise to the replacement the user chose for that gym ──
+export const DEFAULT_GYMS = {
+  activeId: 'commercial',
+  gyms: [
+    { id: 'commercial', name: 'Commercial gym', kind: 'commercial', equipment: ALL_EQUIPMENT, swaps: {} },
+    { id: 'home', name: 'Home', kind: 'home', equipment: ['bands', 'pullup_bar'], swaps: {} },
+  ],
+}
+export function loadGyms() {
+  const g = readJson('gyms', null)
+  return g?.gyms?.length ? g : DEFAULT_GYMS
+}
+export const saveGyms = (g) => writeJson('gyms', g)
+
+// ── The user's own exercises ─────────────────────────────────────────────────
+export const loadCustomExercises = () => readJson('custom_exercises', [])
+export const saveCustomExercises = (list) => writeJson('custom_exercises', list)
+
 // ── Export / Import (full backup) ────────────────────────────────────────────
 const EXPORT_KEYS = {
   program: 'workout_program',
@@ -214,6 +245,10 @@ const EXPORT_KEYS = {
   deloadDate: 'last_deload_date',
   bodyweight: 'bodyweight_log',
   plateIncrements: 'plate_increments',
+  deloadPlan: 'deload_plan',
+  deloadSettings: 'deload_settings',
+  gyms: 'gyms',
+  customExercises: 'custom_exercises',
 }
 
 export function exportAllData() {

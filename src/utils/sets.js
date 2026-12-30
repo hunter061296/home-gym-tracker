@@ -4,6 +4,8 @@
 //   • old: state.completedSets = [bool], state.weight = "12.5kg each"
 // so historical workouts logged before per-set tracking still render.
 
+import { BAND_LEVELS } from '../data/equipment'
+
 // Get the ISO week string (e.g. "2026-W26") for a given date.
 export function getIsoWeek(date = new Date()) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
@@ -36,13 +38,16 @@ export function isExerciseComplete(state) {
   return sets.length > 0 && sets.every(s => s.done)
 }
 
+// "12.5" → "12.5kg"; band levels such as "Medium" stay as they are.
+const fmtWeight = w => (isNaN(parseFloat(w)) ? String(w) : `${w}kg`)
+
 // Compact label for a single set, e.g. "12.5×10" / "12.5kg" / "10".
 export function fmtSetShort(s) {
   if (!s) return '—'
   const w = s.weight !== '' && s.weight != null ? String(s.weight) : ''
   const r = s.reps !== '' && s.reps != null ? String(s.reps) : ''
   if (w && r) return `${w}×${r}`
-  if (w) return `${w}kg`
+  if (w) return fmtWeight(w)
   if (r) return `${r} reps`
   return s.done ? '✓' : '—'
 }
@@ -57,7 +62,7 @@ export function formatSetsSummary(state) {
     const hasNumbers = done.some(s => (s.weight !== '' && s.weight != null) || (s.reps !== '' && s.reps != null))
     if (!hasNumbers) return ''
     return done.map(s => {
-      const w = s.weight !== '' && s.weight != null ? `${s.weight}kg` : ''
+      const w = s.weight !== '' && s.weight != null ? fmtWeight(s.weight) : ''
       const r = s.reps !== '' && s.reps != null ? `${s.reps}` : ''
       if (w && r) return `${w}×${r}`
       if (w) return w
@@ -88,6 +93,7 @@ export function findExerciseState(session, exercise) {
 // Returns { date, state, sets } or null.
 export function getLastPerformance(history, exercise) {
   for (const session of history || []) {
+    if (session.deload) continue // lighter on purpose
     const st = findExerciseState(session, exercise)
     if (!st) continue
     const sets = getSetEntries(st)
@@ -108,7 +114,7 @@ export function getLastPerformance(history, exercise) {
 function roundToOne(v) { return Math.round(v * 10) / 10 }
 
 // Parse a reps string like "8-12" → { min: 8, max: 12 }, "10" → { min: 10, max: 10 }, or null.
-function parseRepRange(reps) {
+export function parseRepRange(reps) {
   if (!reps) return null
   const m = String(reps).match(/^(\d+)\s*[-–]\s*(\d+)$/)
   if (m) return { min: parseInt(m[1], 10), max: parseInt(m[2], 10) }
@@ -128,6 +134,7 @@ function sessionsAtSameWeight(exercise, history) {
   let weight = null
   let count = 0
   for (const session of history || []) {
+    if (session.deload) continue // lighter on purpose
     const st = findExerciseState(session, exercise)
     if (!st) continue
     const w = maxWeight(getSetEntries(st).filter(s => s.done))
@@ -154,17 +161,50 @@ function earnedIncrease(exercise, sets) {
   return done.length >= (exercise.sets || 1) && done.every(s => setReps(s) >= goal)
 }
 
+const NO_PROMPT = { type: 'none', message: '' }
+
+// Top of the exercise's rep range, used when there is no kg weight to add.
+function topReps(exercise) {
+  const po = exercise.progressiveOverload || {}
+  return (po.type !== 'reps_first' && parseRepRange(exercise.reps)?.max) || po.repRangeMax || 12
+}
+
+const repsDone = sets => sets.filter(s => s.done && setReps(s) > 0)
+const hitTop = (exercise, sets) => {
+  const done = repsDone(sets)
+  return done.length >= (exercise.sets || 1) && done.every(s => setReps(s) >= topReps(exercise))
+}
+
+// Bands and bodyweight: add reps first, then use a heavier band or a harder version.
+function unweightedPrompt(exercise, sets) {
+  const done = repsDone(sets)
+  if (!done.length || exercise.progressiveOverload.type === 'manual') return NO_PROMPT
+  const top = topReps(exercise)
+  if (!hitTop(exercise, sets)) {
+    return { type: 'increase_reps', message: `Add reps until every set reaches ${top}`, badge: `+${exercise.progressiveOverload.repIncrement || 1} rep` }
+  }
+  const level = BAND_LEVELS.indexOf(done[done.length - 1].weight)
+  // On assisted pull-ups the band helps, so progress means a lighter one
+  const next = BAND_LEVELS[level + (/assisted/i.test(exercise.name) ? -1 : 1)]
+  return {
+    type: 'make_harder',
+    message: level >= 0 && next
+      ? `Every set hit ${top} reps. Try the ${next.toLowerCase()} band`
+      : `Every set hit ${top} reps. Make it harder: lower for 3 seconds, pause at the hardest point, or try a tougher version`,
+  }
+}
+
 // ── getProgressionPrompt ───────────────────────────────────────────────────
 // Determine what progression advice to show the user for an exercise.
-// Types: none, increase_weight, increase_reps, hold, deload_suggested, stall_warning
+// Types: none, increase_weight, increase_reps, make_harder, hold, deload_suggested, stall_warning
 export function getProgressionPrompt(exercise, history) {
-  const none = { type: 'none', message: '' }
   const po = exercise?.progressiveOverload
-  if (!po?.enabled) return none
+  if (!po?.enabled) return NO_PROMPT
 
   const lastPerf = getLastPerformance(history, exercise)
-  const curW = lastPerf ? maxWeight(lastPerf.sets) : 0
-  if (!curW) return none
+  if (!lastPerf) return NO_PROMPT
+  const curW = maxWeight(lastPerf.sets)
+  if (!curW) return unweightedPrompt(exercise, lastPerf.sets)
 
   const nextW = roundToOne(curW + (po.weightIncrement || 2.5))
   const goal = repsToProgress(exercise)
@@ -173,12 +213,13 @@ export function getProgressionPrompt(exercise, history) {
   if (po.type === 'manual') {
     return atWeight >= STALL_SESSIONS
       ? { type: 'stall_warning', message: `${curW}kg for ${atWeight} sessions. Try adding weight or reps?` }
-      : none
+      : NO_PROMPT
   }
 
   if (earnedIncrease(exercise, lastPerf.sets)) {
     return {
       type: 'increase_weight',
+      badge: `+${po.weightIncrement || 2.5}kg`,
       message: po.type === 'reps_first'
         ? `Every set hit ${goal} reps. Go up to ${nextW}kg and drop to ${po.repRangeMin || 6} reps`
         : `Every set hit ${goal}+ reps. Go up to ${nextW}kg`,
@@ -186,7 +227,7 @@ export function getProgressionPrompt(exercise, history) {
   }
 
   if (po.type === 'reps_first') {
-    return { type: 'increase_reps', message: `Stay at ${curW}kg and add reps until every set reaches ${goal}` }
+    return { type: 'increase_reps', badge: `+${po.repIncrement || 1} rep`, message: `Stay at ${curW}kg and add reps until every set reaches ${goal}` }
   }
 
   if (atWeight >= STALL_SESSIONS) {
@@ -206,7 +247,15 @@ export function getOverloadTarget(exercise, lastPerf) {
   if (!po?.enabled || po.type === 'manual' || !lastPerf) return null
 
   const doneSets = lastPerf.sets.filter(s => s.done && setWeight(s) > 0)
-  if (!doneSets.length) return null
+  if (!doneSets.length) {
+    // Bands and bodyweight: keep the band and aim for more reps
+    const done = repsDone(lastPerf.sets)
+    if (!done.length || hitTop(exercise, lastPerf.sets)) return null
+    return Array.from({ length: exercise.sets || 1 }, (_, i) => {
+      const prev = setReps(lastPerf.sets[i]) ? lastPerf.sets[i] : done[done.length - 1]
+      return { weight: prev.weight ?? '', reps: String(Math.max(setReps(prev), Math.min(setReps(prev) + (po.repIncrement || 1), topReps(exercise)))) }
+    })
+  }
 
   const increase = earnedIncrease(exercise, lastPerf.sets)
   const step = increase ? (po.weightIncrement || 2.5) : 0
@@ -220,38 +269,4 @@ export function getOverloadTarget(exercise, lastPerf) {
     const reps = setReps(prev)
     return { weight, reps: reps ? String(Math.min(reps + (po.repIncrement || 1), repsToProgress(exercise))) : '' }
   })
-}
-
-// ── checkDeloadDue ─────────────────────────────────────────────────────────
-// Determine if the user is due for a deload week based on consistent training.
-export function checkDeloadDue(history, lastDeloadDate) {
-  if (!history || history.length < 3) return { due: false, weeksSinceDeload: 0, message: '' }
-
-  const weekSet = new Set()
-  for (const session of history) {
-    const d = new Date(session.date + 'T12:00:00')
-    if (isNaN(d)) continue
-    weekSet.add(getIsoWeek(d))
-  }
-
-  const totalWeeks = weekSet.size
-  let weeksSinceDeload = totalWeeks
-  if (lastDeloadDate) {
-    const deloadWeek = getIsoWeek(new Date(lastDeloadDate + 'T12:00:00'))
-    let count = 0
-    for (const w of weekSet) {
-      if (w > deloadWeek) count++
-    }
-    weeksSinceDeload = count || totalWeeks
-  }
-
-  if (weeksSinceDeload >= 5) {
-    return {
-      due: true,
-      weeksSinceDeload,
-      message: `You've been training consistently for ${weeksSinceDeload} weeks. Consider a deload week to recover and reset. Take 40–60% of your working weight and focus on technique.`,
-    }
-  }
-
-  return { due: false, weeksSinceDeload, message: '' }
 }

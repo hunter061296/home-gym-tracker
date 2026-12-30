@@ -1,17 +1,23 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
 import ExerciseCard from './ExerciseCard'
 import RestTimer from './RestTimer'
+import SwapSheet from './SwapSheet'
+import ExerciseSearchModal from './ExerciseSearchModal'
+import { toProgramExercise, isAvailable } from '../utils/gymPlan'
+import { startingState } from '../utils/session'
 import { loadTimerSettings } from '../services/storage'
 import { getDefaultRestTime } from '../data/timerCategories'
 import { initAudioContext, playBeep } from '../services/timerAudio'
 import { isExerciseComplete, doneCount, getLastPerformance, getProgressionPrompt } from '../utils/sets'
 
-export default function WorkoutSession({ session, history, plateIncrements, aclMode, onUpdate, onComplete, onLeave, onDiscard }) {
+export default function WorkoutSession({ session, history, plateIncrements, aclMode, gym, onRememberSwap, onUpdate, onComplete, onLeave, onDiscard }) {
   const [confirmExit, setConfirmExit] = useState(false)
   const [timerState, setTimerState] = useState(null)
   const [, setRenderTick] = useState(0)
   const [pulseExId, setPulseExId] = useState(null)
   const [elapsed, setElapsed] = useState(0)
+  const [swapIdx, setSwapIdx] = useState(null)
+  const [adding, setAdding] = useState(false)
   const timerRef = useRef(null)
   const settingsRef = useRef(loadTimerSettings())
 
@@ -28,10 +34,10 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     return m
   }, [history, exercises])
 
-  // Progression prompts per exercise — computed once on mount
+  // Progression prompts per exercise. A deload is for recovery, so none are shown
   const progressionPrompts = useMemo(() => {
     const m = {}
-    for (const ex of exercises) m[ex.id] = getProgressionPrompt(ex, history)
+    for (const ex of exercises) m[ex.id] = session.deload ? null : getProgressionPrompt(ex, history)
     return m
   }, [history, exercises])
   const typeLabel = session.routineName || (session.type === 'upper' ? 'Upper Day' : 'Lower Day')
@@ -148,6 +154,46 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     setTimerState(s => s ? { ...s, startTime: Date.now(), duration: seconds } : null)
   }
 
+  // Change exercise i. Completed sets are never thrown away: if there are any, the
+  // original stays with just those sets and `replacement` follows it.
+  const changeExercise = (i, replacement) => {
+    const state = session.exerciseStates[i]
+    const doneSets = state.sets.filter(s => s.done)
+    const nextEx = []
+    const nextStates = []
+    if (doneSets.length) {
+      nextEx.push(exercises[i])
+      nextStates.push({ ...state, sets: doneSets })
+    }
+    if (replacement) {
+      const sets = Math.max(1, exercises[i].sets - doneSets.length)
+      const ex = { ...replacement, sets }
+      nextEx.push(ex)
+      nextStates.push(startingState(ex, history, session.deload && { style: session.deload }))
+    }
+    const splice = (list, items) => [...list.slice(0, i), ...items, ...list.slice(i + 1)]
+    onUpdate({ ...session, exercises: splice(exercises, nextEx), exerciseStates: splice(session.exerciseStates, nextStates) })
+  }
+
+  const swapExercise = (lib) => {
+    const current = exercises[swapIdx]
+    const original = current.swappedFrom || current.name
+    // Only a gap in the gym's equipment is permanent; a busy machine is just for today
+    if (!isAvailable({ name: original }, gym)) onRememberSwap(gym.id, original, lib.name)
+    changeExercise(swapIdx, toProgramExercise(lib, current))
+    setSwapIdx(null)
+  }
+
+  const addExercise = (lib) => {
+    const ex = toProgramExercise(lib)
+    onUpdate({
+      ...session,
+      exercises: [...exercises, ex],
+      exerciseStates: [...session.exerciseStates, startingState(ex, history, session.deload && { style: session.deload })],
+    })
+    setAdding(false)
+  }
+
   const skipTimer = () => setTimerState(null)
   const toggleSheet = (open) => setTimerState(s => s ? { ...s, sheetOpen: open } : null)
 
@@ -173,7 +219,7 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
             </button>
             <div style={{ textAlign: 'center' }}>
               <h2 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{typeLabel}</h2>
-              <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>{session.date}</p>
+              <p style={{ color: session.deload ? '#60a5fa' : '#888780', fontSize: 12, margin: 0 }}>{session.deload ? 'Deload · ' : ''}{session.gymName || session.date}</p>
               <p style={{ color: '#60a5fa', fontSize: 13, fontWeight: 600, margin: '2px 0 0' }}>
                 ⏱ {formatElapsed(elapsed)}
               </p>
@@ -214,8 +260,12 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
             isPulsing={pulseExId === exercise.id}
             onSetComplete={(setIdx) => handleSetComplete(i, setIdx)}
             progressionPrompt={progressionPrompts[exercise.id]}
+            onSwap={() => setSwapIdx(i)}
+            onSkip={exercises.length > 1 ? () => changeExercise(i, null) : null}
           />
         ))}
+
+        <button onClick={() => setAdding(true)} style={{ width: '100%', padding: '12px 0', marginBottom: 16, borderRadius: 12, background: 'transparent', border: '1px dashed #3a3a38', color: '#34d399', fontSize: 14, fontWeight: 600, cursor: 'pointer', minHeight: 44 }}>+ Add exercise</button>
 
         {allDone ? (
           <button
@@ -251,6 +301,11 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
           onToggleSheet={toggleSheet}
         />
       )}
+
+      {swapIdx !== null && (
+        <SwapSheet exercise={exercises[swapIdx]} exercises={exercises} gym={gym} aclMode={aclMode} onPick={swapExercise} onClose={() => setSwapIdx(null)} />
+      )}
+      {adding && <ExerciseSearchModal sub="To this workout" gym={gym} gymFilter aclMode={aclMode} onAdd={addExercise} onClose={() => setAdding(false)} />}
 
       {/* Exit confirm */}
       {confirmExit && (

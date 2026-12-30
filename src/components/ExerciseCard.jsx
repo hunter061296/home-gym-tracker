@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { EXERCISE_SVGS } from './ExerciseSVGs'
 import { getGifUrl, getYuhonaImages } from '../data/exerciseImages'
+import { usesBands } from '../services/localExercises'
+import { BAND_LEVELS } from '../data/equipment'
 import { kneeTag } from '../data/kneeSafety'
 import { getSetEntries, formatSetsSummary, fmtSetShort } from '../utils/sets'
 
 
-export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, aclMode, isPulsing, onSetComplete, progressionPrompt }) {
+export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, aclMode, isPulsing, onSetComplete, progressionPrompt, onSwap, onSkip }) {
   const [showHowTo, setShowHowTo] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [activeSetIdx, setActiveSetIdx] = useState(null)
@@ -25,10 +27,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const target = exercise.target || ''
   const secondary = exercise.secondaryMuscles || []
 
-  // Flag exercises whose pre-filled targets went up this session
-  const po = exercise.progressiveOverload
-  const isOverloadActive = progressionPrompt?.type === 'increase_weight' || progressionPrompt?.type === 'increase_reps'
-  const overloadLabel = progressionPrompt?.type === 'increase_weight' ? `+${po?.weightIncrement || 2.5}kg` : `+${po?.repIncrement || 1} rep`
+  const bands = usesBands(exercise)
 
   // Progression prompt visibility
   const isPromptDismissed = progressionPrompt && dismissedPrompts.includes(progressionPrompt.type)
@@ -82,7 +81,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 600, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {exercise.name}
-            {isOverloadActive && <span style={{ marginLeft: 6, fontSize: 10, color: '#fbbf24', fontWeight: 700 }}>⚡</span>}
+            {progressionPrompt?.badge && <span style={{ marginLeft: 6, fontSize: 10, color: '#fbbf24', fontWeight: 700 }}>⚡</span>}
           </p>
           {formatSetsSummary(state) && <p style={{ color: '#888780', fontSize: 12, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{formatSetsSummary(state)}</p>}
         </div>
@@ -113,13 +112,14 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
                 {knee === 'avoid' ? '⚠️ High knee load' : '⚠️ Check knee'}
               </span>
             )}
-            {isOverloadActive && (
+            {progressionPrompt?.badge && (
               <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(217,119,6,0.25)', color: '#fbbf24', fontWeight: 600 }}>
-                ⚡ {overloadLabel}
+                ⚡ {progressionPrompt.badge}
               </span>
             )}
           </div>
           <p style={{ color: '#0F6E56', fontSize: 14, fontWeight: 600, margin: 0 }}>{exercise.sets} sets × {exercise.reps}</p>
+          {exercise.swappedFrom && <p style={{ color: '#34d399', fontSize: 12, margin: '2px 0 0' }}>Instead of {exercise.swappedFrom}</p>}
           {target && (
             <p style={{ color: '#888780', fontSize: 12, margin: '2px 0 0', textTransform: 'capitalize' }}>
               {target}{secondary.length > 0 ? ` · ${secondary.slice(0, 2).join(', ')}` : ''}
@@ -146,13 +146,13 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         <div style={{
           padding: '8px 12px', borderRadius: 8, margin: '0 16px 8px',
           display: 'flex', alignItems: 'center', gap: 8,
-          background: progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+          background: ['increase_weight', 'increase_reps', 'make_harder'].includes(progressionPrompt.type)
             ? 'rgba(15,110,86,0.12)'
             : progressionPrompt.type === 'stall_warning'
               ? 'rgba(245,158,11,0.15)'
               : 'rgba(245,158,11,0.15)',
           borderLeft: `3px solid ${
-            progressionPrompt.type === 'increase_weight' || progressionPrompt.type === 'increase_reps'
+            ['increase_weight', 'increase_reps', 'make_harder'].includes(progressionPrompt.type)
               ? '#0F6E56'
               : '#f59e0b'
           }`,
@@ -217,7 +217,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           <span style={{ flex: 1, color: '#555452', fontSize: 11 }}>
             {lastPerformance ? `Prev · ${fmtDate(lastPerformance.date)}` : 'Prev'}
           </span>
-          <span style={{ width: 68, color: '#555452', fontSize: 11, textAlign: 'center' }}>kg</span>
+          <span style={{ width: bands ? 80 : 68, color: '#555452', fontSize: 11, textAlign: 'center' }}>{bands ? 'band' : 'kg'}</span>
           <span style={{ width: 56, color: '#555452', fontSize: 11, textAlign: 'center' }}>reps</span>
           <span style={{ width: 40 }} />
         </div>
@@ -233,15 +233,28 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
               <span style={{ flex: 1, color: '#555452', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {prev ? fmtSetShort(prev) : '—'}
               </span>
-              <input
-                inputMode="decimal"
-                value={s.weight}
-                onChange={e => updateSet(i, { weight: e.target.value })}
-                placeholder={prev?.weight != null && prev?.weight !== '' ? String(prev.weight) : '–'}
-                style={{ width: 68, padding: '9px 8px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
-                onFocus={e => { e.target.style.borderColor = '#0F6E56'; setActiveSetIdx(i) }}
-                onBlur={e => e.target.style.borderColor = '#2A2A28'}
-              />
+              {bands ? (
+                <select
+                  aria-label={`Band for set ${i + 1}`}
+                  value={s.weight}
+                  onChange={e => updateSet(i, { weight: e.target.value })}
+                  style={{ width: 80, padding: '9px 2px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 13, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
+                >
+                  <option value="">–</option>
+                  {s.weight && !BAND_LEVELS.includes(s.weight) && <option value={s.weight}>{s.weight}</option>}
+                  {BAND_LEVELS.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+              ) : (
+                <input
+                  inputMode="decimal"
+                  value={s.weight}
+                  onChange={e => updateSet(i, { weight: e.target.value })}
+                  placeholder={prev?.weight != null && prev?.weight !== '' ? String(prev.weight) : '–'}
+                  style={{ width: 68, padding: '9px 8px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
+                  onFocus={e => { e.target.style.borderColor = '#0F6E56'; setActiveSetIdx(i) }}
+                  onBlur={e => e.target.style.borderColor = '#2A2A28'}
+                />
+              )}
               <input
                 inputMode="numeric"
                 value={s.reps}
@@ -274,7 +287,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         })}
 
         {/* Quick-fill weight chips (customizable in Settings) */}
-        {plateIncrements.length > 0 && (
+        {!bands && plateIncrements.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', padding: '4px 0 2px' }}>
             <span style={{ color: '#555452', fontSize: 11, flexShrink: 0 }}>kg</span>
             {plateIncrements.map(inc => (
@@ -309,6 +322,12 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         </div>
       </div>
 
+      {/* Change this exercise for today */}
+      <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
+        <button onClick={onSwap} style={changeBtn}>⇄ Swap</button>
+        {onSkip && !allDone && <button onClick={onSkip} style={changeBtn}>{doneSets ? 'Skip remaining sets' : 'Remove'}</button>}
+      </div>
+
       {/* How-to */}
       {instructions.length > 0 && (
         <div style={{ padding: '0 16px 16px' }}>
@@ -335,6 +354,8 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
     </div>
   )
 }
+
+const changeBtn = { flex: 1, padding: '9px 0', borderRadius: 8, border: 'none', background: '#2A2A28', color: '#F0EEE8', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }
 
 function AnimatedJpg({ urls, name }) {
   return (

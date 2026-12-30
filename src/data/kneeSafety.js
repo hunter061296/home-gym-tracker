@@ -6,18 +6,15 @@ import { exerciseKey } from '../utils/sets'
 const TAGS = {
   'goblet squat box squat style': 'check',
   'dumbbell squat to a bench': 'check',
-  'dumbbell step ups': 'check',
-  'step up with knee raise': 'check',
-  'dumbbell clean': 'check',
-  'leg press': 'check',
-  'leg extension': 'check',
-  'leg extension machine': 'check',
+  'calf press on the leg press machine': null,
 }
 
-// Fallback for exercises without their own tag, so a new squat is not missed.
-const AVOID_PATTERN = /\b(squats?|lunges?|jump(s|ing)?|hops?|burpees?|pistols?|skaters?)\b/
+const AVOID = /\b(squats?|lunges?|jump(s|ing)?|hops?|burpees?|pistols?|skaters?)\b/
+const CHECK = /\b(leg press|leg extensions?|step ups?|cleans?|snatch(es)?|jerks?|thrusters?)\b/
 
 export function kneeTag(exercise) {
   const key = exerciseKey(exercise)
-  return TAGS[key] || (AVOID_PATTERN.test(key) ? 'avoid' : null)
+  if (key in TAGS) return TAGS[key]
+  if (AVOID.test(key)) return 'avoid'
+  return CHECK.test(key) ? 'check' : null
 }
