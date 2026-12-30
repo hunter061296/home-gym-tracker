@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { doneCount, totalSets as countSets, isExerciseComplete, formatSetsSummary } from '../utils/sets'
 import ProgressView from './ProgressView'
+import MuscleVolume from './MuscleVolume'
+import SessionEditor from './SessionEditor'
+import { typeConfig } from '../data/defaultProgram'
+import { Btn } from './ui'
 
-export default function HistoryTab({ history, onClear }) {
+export default function HistoryTab({ history, program, onClear, onSaveSession, onDeleteSession }) {
   const [expanded, setExpanded] = useState(null)
   const [confirmClear, setConfirmClear] = useState(false)
-  const [mode, setMode] = useState('sessions') // 'sessions' | 'progress'
+  const [mode, setMode] = useState('sessions') // 'sessions' | 'progress' | 'muscles'
+  const [editing, setEditing] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(null) // session id
 
   if (!history.length) {
     return (
@@ -19,6 +25,7 @@ export default function HistoryTab({ history, onClear }) {
 
   return (
     <div style={{ padding: '24px 16px', maxWidth: 480, margin: '0 auto' }}>
+      {editing && <SessionEditor session={editing} onClose={() => setEditing(null)} onSave={(s) => { onSaveSession(s); setEditing(null) }} />}
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 20 }}>
         <div>
           <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 2 }}>History</h1>
@@ -36,18 +43,20 @@ export default function HistoryTab({ history, onClear }) {
 
       {/* Sessions / Progress toggle */}
       <div style={{ display: 'flex', gap: 4, background: '#1C1C1A', borderRadius: 12, padding: 4, marginBottom: 16, border: '1px solid #2A2A28' }}>
-        {['sessions', 'progress'].map(m => (
+        {['sessions', 'progress', 'muscles'].map(m => (
           <button
             key={m}
             onClick={() => setMode(m)}
             style={{ flex: 1, padding: '9px 0', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 600, minHeight: 40, textTransform: 'capitalize', background: mode === m ? '#0F6E56' : 'transparent', color: mode === m ? '#fff' : '#888780' }}
           >
-            {m === 'sessions' ? 'Sessions' : 'Progress'}
+            {m[0].toUpperCase() + m.slice(1)}
           </button>
         ))}
       </div>
 
       {mode === 'progress' && <ProgressView history={history} />}
+
+      {mode === 'muscles' && <MuscleVolume history={history} program={program} />}
 
       {mode === 'sessions' && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -56,24 +65,24 @@ export default function HistoryTab({ history, onClear }) {
           const completedExs = session.exerciseStates.filter(isExerciseComplete).length
           const exerciseCount = session.exerciseStates.length
           const isOpen = expanded === session.id
-          const isUpper = session.type === 'upper'
-          const displayName = session.routineName || (isUpper ? 'Upper Day' : 'Lower Day')
+          const tc = typeConfig(session.type)
+          const displayName = session.routineName || tc.label
 
           return (
             <div key={session.id} style={{ background: '#1C1C1A', borderRadius: 14, overflow: 'hidden', border: '1px solid #2A2A28' }}>
               <button
-                onClick={() => setExpanded(isOpen ? null : session.id)}
+                onClick={() => { setExpanded(isOpen ? null : session.id); setConfirmDelete(null) }}
                 style={{ width: '100%', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', minHeight: 44 }}
               >
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: isUpper ? '#1a3d6b' : '#0d4030', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: '#fff', fontSize: 14, flexShrink: 0 }}>
-                  {isUpper ? 'U' : 'L'}
+                <div style={{ width: 40, height: 40, borderRadius: 10, background: tc.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, color: '#fff', fontSize: 14, flexShrink: 0 }}>
+                  {tc.label[0]}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
                     <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 600, margin: 0 }}>
                       {displayName}
                     </p>
-                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: isUpper ? '#1e3a5f' : '#0d3d2a', color: isUpper ? '#60a5fa' : '#34d399' }}>
+                    <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 20, background: tc.bg, color: tc.text }}>
                       {completedExs === exerciseCount ? 'Full' : `${completedExs}/${exerciseCount}`}
                     </span>
                   </div>
@@ -111,6 +120,12 @@ export default function HistoryTab({ history, onClear }) {
                       </div>
                     )
                   })}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                    <Btn onClick={() => setEditing(session)} style={{ fontSize: 13 }}>Edit</Btn>
+                    <Btn kind="danger" style={{ fontSize: 13 }} onClick={() => (confirmDelete === session.id ? onDeleteSession(session.id) : setConfirmDelete(session.id))}>
+                      {confirmDelete === session.id ? 'Tap again to delete' : 'Delete'}
+                    </Btn>
+                  </div>
                 </div>
               )}
             </div>

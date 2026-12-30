@@ -9,6 +9,10 @@ export function planWorkout(routine, { gym, aclMode, deload }) {
   return deload ? exercises.map(e => ({ ...e, sets: deloadSetCount(e.sets, deload.style) })) : exercises
 }
 
+// Empty values for one set, and how to repeat a previous one.
+export const blankSet = () => ({ weight: '', reps: '', done: false })
+const repeatHold = (prev) => (prev?.secs ? { secs: prev.secs } : {})
+
 export function startingState(exercise, history, deload) {
   const last = getLastPerformance(history, exercise)
   const targets = deload ? null : getOverloadTarget(exercise, last)
@@ -20,10 +24,11 @@ export function startingState(exercise, history, deload) {
       return {
         weight: prev ? deloadWeight(prev.weight, deload.style, exercise.progressiveOverload?.weightIncrement) : '',
         reps: prev?.reps ? String(Math.min(parseInt(prev.reps, 10), parseRepRange(exercise.reps)?.min || Infinity)) : '',
+        ...repeatHold(prev),
         done: false,
       }
     }
-    return { weight: targets?.[i]?.weight ?? '', reps: targets?.[i]?.reps ?? '', done: false }
+    return { ...blankSet(), ...targets?.[i] }
   })
   return { id: exercise.id, name: exercise.name, sets }
 }

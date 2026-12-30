@@ -1,9 +1,13 @@
-import { useState } from 'react'
-import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
+import { Fragment, useState } from 'react'
+import { DAY_NAMES, ROUTINE_TYPES, typeConfig } from '../data/defaultProgram'
 import EditExerciseModal from './EditExerciseModal'
 import ExerciseSearchModal from './ExerciseSearchModal'
 import ExerciseModal from './ExerciseModal'
 import { toProgramExercise } from '../utils/gymPlan'
+import { supersetGroups, removeFromList } from '../utils/supersets'
+import { STARTERS } from '../data/starterRoutines'
+import { findInLibrary } from '../services/localExercises'
+import { Chip } from './ui'
 
 export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, aclMode, gym }) {
   const routineIds = Object.keys(program.routines || {})
@@ -23,6 +27,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
   const effectiveId = program.routines[activeRoutineId] ? activeRoutineId : routineIds[0]
   const routine = program.routines[effectiveId]
   const exercises = routine?.exercises || []
+  const supersets = supersetGroups(exercises)
 
   // ── Exercise mutations ─────────────────────────────────────────────────────
 
@@ -34,16 +39,18 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
   }
 
   const move = (index, dir) => {
-    const next = [...exercises]
     const swap = index + dir
-    if (swap < 0 || swap >= next.length) return
+    if (swap < 0 || swap >= exercises.length) return
+    // Moving an exercise takes it out of its superset, and splits any it moves into
+    const touched = new Set([Math.min(index, swap) - 1, index, swap])
+    const next = exercises.map((e, k) => (touched.has(k) && e.supersetWithNext ? { ...e, supersetWithNext: false } : e))
     ;[next[index], next[swap]] = [next[swap], next[index]]
     updateExercises(next)
   }
 
   const remove = (index) => {
     const removed = exercises[index]
-    updateExercises(exercises.filter((_, i) => i !== index))
+    updateExercises(removeFromList(exercises, index))
     setDeletedUndo({ exercise: removed, routineId: effectiveId, index })
     onAddToast(`Removed "${removed.name}"`)
     setTimeout(() => setDeletedUndo(null), 4000)
@@ -73,11 +80,15 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
 
   // ── Routine mutations ──────────────────────────────────────────────────────
 
-  const createRoutine = ({ name, type, copyFromId }) => {
+  const toggleSuperset = (i) => updateExercises(exercises.map((e, k) => (k === i ? { ...e, supersetWithNext: !e.supersetWithNext } : e)))
+
+  const createRoutine = ({ name, type, copyFromId, starter }) => {
     const id = `${type}-${Date.now()}`
     const baseExercises = copyFromId
       ? JSON.parse(JSON.stringify(program.routines[copyFromId]?.exercises || []))
-      : []
+      : starter
+        ? STARTERS[type].map(([lib, sets, reps]) => ({ ...toProgramExercise(findInLibrary({ name: lib })), sets, reps }))
+        : []
     onUpdateProgram({
       ...program,
       routines: { ...program.routines, [id]: { id, name, type, exercises: baseExercises } },
@@ -155,7 +166,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
               const rId = program.schedule[dow]
               const isRest = rId === 'rest'
               const r = isRest ? null : program.routines[rId]
-              const typeColor = r ? TYPE_CONFIG[r.type]?.color : '#2A2A28'
+              const typeColor = r ? typeConfig(r.type).color : '#2A2A28'
               return (
                 <button
                   key={dow}
@@ -183,7 +194,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
           {routineIds.map(rid => {
             const r = program.routines[rid]
             const isActive = rid === effectiveId
-            const tc = TYPE_CONFIG[r.type]
+            const tc = typeConfig(r.type)
             return (
               <div key={rid} style={{ position: 'relative', flexShrink: 0 }}>
                 <button
@@ -240,13 +251,15 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
       {/* ── Exercise rows ── */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
         {exercises.map((ex, i) => (
-          <div key={ex.id} style={{ background: '#1C1C1A', borderRadius: 12, border: '1px solid #2A2A28', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <Fragment key={ex.id}>
+          <div style={{ background: '#1C1C1A', borderRadius: 12, border: `1px solid ${supersets[i] ? '#6D3FC0' : '#2A2A28'}`, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
               <ArrowBtn disabled={i === 0} onClick={() => move(i, -1)} up />
               <ArrowBtn disabled={i === exercises.length - 1} onClick={() => move(i, 1)} up={false} />
             </div>
             <div style={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => setPreviewTarget(ex)}>
               <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 600, margin: '0 0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {supersets[i] && <span style={{ color: '#a78bfa', marginRight: 6 }}>{supersets[i].label}</span>}
                 {ex.name}
                 {ex.progressiveOverload?.enabled && (
                   <span style={{ marginLeft: 6, fontSize: 11, padding: '1px 6px', borderRadius: 10, background: 'rgba(15,110,86,0.2)', color: '#34d399', fontWeight: 700, verticalAlign: 'middle' }}>
@@ -254,7 +267,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
                   </span>
                 )}
               </p>
-              <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>{ex.sets} sets × {ex.reps}</p>
+              <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>{ex.sets} set{ex.sets === 1 ? '' : 's'} × {ex.reps}</p>
             </div>
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               <IconBtn title="Preview" onClick={() => setPreviewTarget(ex)}>
@@ -268,6 +281,12 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
               </IconBtn>
             </div>
           </div>
+          {i < exercises.length - 1 && (
+            <button onClick={() => toggleSuperset(i)} aria-pressed={!!ex.supersetWithNext} style={{ alignSelf: 'center', background: 'none', border: 'none', color: ex.supersetWithNext ? '#a78bfa' : '#888780', fontSize: 12, cursor: 'pointer', padding: '4px 12px', minHeight: 32 }}>
+              {ex.supersetWithNext ? '🔗 Superset · tap to separate' : '+ Superset these two'}
+            </button>
+          )}
+          </Fragment>
         ))}
       </div>
 
@@ -301,9 +320,9 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
             <PickerOption
               key={r.id}
               label={r.name}
-              sub={r.type === 'upper' ? 'Upper' : 'Lower'}
+              sub={typeConfig(r.type).label}
               selected={program.schedule[editingDow] === r.id}
-              dot={TYPE_CONFIG[r.type]?.color}
+              dot={typeConfig(r.type).color}
               onClick={() => assignDay(editingDow, r.id)}
             />
           ))}
@@ -431,10 +450,18 @@ function PickerOption({ label, sub, selected, dot, onClick }) {
   )
 }
 
+const STARTER = 'starter'
+
 function CreateRoutineModal({ routines, onCreate, onClose }) {
   const [name, setName] = useState('')
   const [type, setType] = useState('upper')
   const [copyFromId, setCopyFromId] = useState('')
+
+  const pickType = (t) => {
+    setType(t)
+    if (STARTERS[t] && !copyFromId) setCopyFromId(STARTER)
+    if (!STARTERS[t] && copyFromId === STARTER) setCopyFromId('')
+  }
 
   const valid = name.trim().length > 0
   const routineList = Object.values(routines)
@@ -454,31 +481,27 @@ function CreateRoutineModal({ routines, onCreate, onClose }) {
         />
 
         <Label>Type</Label>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-          {['upper', 'lower'].map(t => (
-            <button key={t} onClick={() => setType(t)}
-              style={{ flex: 1, padding: '10px 0', borderRadius: 10, border: `1px solid ${type === t ? TYPE_CONFIG[t].border : '#2A2A28'}`, background: type === t ? TYPE_CONFIG[t].bg : 'transparent', color: type === t ? TYPE_CONFIG[t].text : '#888780', fontSize: 14, fontWeight: 600, cursor: 'pointer', minHeight: 44 }}>
-              {t === 'upper' ? 'Upper' : 'Lower'}
-            </button>
-          ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          {ROUTINE_TYPES.map(t => <Chip key={t} active={type === t} onClick={() => pickType(t)}>{typeConfig(t).label}</Chip>)}
         </div>
 
-        <Label>Copy exercises from (optional)</Label>
+        <Label>Start with</Label>
         <select
           value={copyFromId}
           onChange={e => setCopyFromId(e.target.value)}
           style={{ ...inputStyle, appearance: 'none', WebkitAppearance: 'none' }}
         >
-          <option value="">Start empty</option>
+          {STARTERS[type] && <option value={STARTER}>Suggested exercises</option>}
+          <option value="">No exercises</option>
           {routineList.map(r => (
-            <option key={r.id} value={r.id}>{r.name}</option>
+            <option key={r.id} value={r.id}>Copy of {r.name}</option>
           ))}
         </select>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 24 }}>
           <button onClick={onClose} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
           <button
-            onClick={() => valid && onCreate({ name: name.trim(), type, copyFromId: copyFromId || null })}
+            onClick={() => valid && onCreate({ name: name.trim(), type, copyFromId: copyFromId === STARTER ? null : copyFromId || null, starter: copyFromId === STARTER })}
             disabled={!valid}
             style={{ flex: 2, padding: '12px 0', borderRadius: 10, background: valid ? '#0F6E56' : '#2A2A28', color: valid ? '#fff' : '#555452', fontSize: 15, fontWeight: 600, border: 'none', cursor: valid ? 'pointer' : 'default', minHeight: 44 }}>
             Create Routine

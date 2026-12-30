@@ -75,7 +75,7 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
           <>
             <p style={{ color: '#888780', fontSize: 13, textAlign: 'center', margin: '0 0 2px' }}>Rest</p>
             <p style={{ color: '#555452', fontSize: 13, textAlign: 'center', margin: '0 0 20px' }}>
-              {timerState.exerciseName} — Set {timerState.setNumber} of {timerState.totalSets}
+              {timerState.exerciseName}, {timerState.setNumber ? `set ${timerState.setNumber} of ${timerState.totalSets}` : 'warm-up'}
             </p>
 
             {/* Ring + countdown */}

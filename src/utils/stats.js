@@ -1,5 +1,5 @@
 // Strength stats derived from per-set history. See [[project-home-gym-set-logging]].
-import { getSetEntries, exerciseKey, findExerciseState } from './sets'
+import { getSetEntries, exerciseKey, findExerciseState, fmtSet } from './sets'
 
 // Epley estimated 1-rep max for a single set.
 export function e1rm(weight, reps) {
@@ -23,6 +23,27 @@ export function bestSet(state) {
   }
   return best
 }
+
+// What counts as "better" for an exercise, in order of preference. Band work has no
+// single number to compare, so it has no metric.
+const METRICS = [
+  { id: 'e1rm', label: 'Estimated 1RM', unit: 'kg', of: s => e1rm(s.weight, s.reps) },
+  { id: 'secs', label: 'Longest hold', unit: 's', of: s => parseFloat(s.secs) || 0 },
+  { id: 'km', label: 'Distance', unit: ' km', of: s => parseFloat(s.km) || 0 },
+  { id: 'mins', label: 'Time', unit: ' min', of: s => parseFloat(s.mins) || 0 },
+  { id: 'reps', label: 'Most reps', unit: ' reps', of: s => (s.weight ? 0 : parseFloat(s.reps) || 0) },
+]
+
+function bestFor(metric, state) {
+  let best = null
+  for (const s of getSetEntries(state)) {
+    const value = s.done ? metric.of(s) : 0
+    if (value > (best?.value || 0)) best = { value, set: s }
+  }
+  return best
+}
+
+const metricFor = (states) => METRICS.find(m => states.some(st => bestFor(m, st)))
 
 // Heaviest weight lifted (any reps) among done sets.
 export function topWeight(state) {
@@ -69,6 +90,14 @@ export function exerciseSeries(history, exercise) {
   return points.reverse() // history is newest-first
 }
 
+// The number to chart for a series → { label, unit, values } or null.
+export function progressMetric(series) {
+  const metric = metricFor(series.map(p => p.summary))
+  if (!metric) return null
+  const values = series.map(p => bestFor(metric, p.summary)?.value).filter(Boolean)
+  return { label: metric.label, unit: metric.unit, values }
+}
+
 // Exercises that appear anywhere in history, newest-first, one entry per exercise.
 export function exercisesInHistory(history) {
   const seen = new Map()
@@ -89,16 +118,17 @@ export function detectPRs(history, sessionId) {
   const prior = (history || []).filter(s => s.id !== sessionId)
   const prs = []
   for (const st of current.exerciseStates || []) {
-    const curBest = bestSet(st)
-    if (!curBest) continue
+    const metric = metricFor([st])
+    if (!metric) continue
+    const best = bestFor(metric, st)
     let priorBest = 0
     for (const ps of prior) {
       const pst = findExerciseState(ps, st)
-      const pb = pst && bestSet(pst)
-      if (pb && pb.e1rm > priorBest) priorBest = pb.e1rm
+      const value = pst && bestFor(metric, pst)?.value
+      if (value > priorBest) priorBest = value
     }
-    if (priorBest > 0 && curBest.e1rm > priorBest + 0.01) {
-      prs.push({ id: st.id, name: st.name, weight: curBest.weight, reps: curBest.reps, e1rm: curBest.e1rm })
+    if (priorBest > 0 && best.value > priorBest + 0.01) {
+      prs.push({ id: st.id, name: st.name, text: fmtSet(best.set) })
     }
   }
   return prs

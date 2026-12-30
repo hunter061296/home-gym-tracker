@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate, saveDeloadDate, loadDeloadPlan, saveDeloadPlan, loadDeloadSettings, saveDeloadSettings, loadGyms, saveGyms, loadActiveSession, saveActiveSession } from './services/storage'
 import { getLastPerformance, exerciseKey } from './utils/sets'
 import { deloadStatus, toDay } from './utils/deload'
-import { planWorkout, startingState } from './utils/session'
+import { planWorkout, startingState, blankSet } from './utils/session'
 import { DeloadSheet } from './components/Deload'
 // SCHEDULE removed — schedule now lives in program.schedule
 import HomeScreen from './components/HomeScreen'
@@ -169,6 +169,15 @@ export default function App() {
     setView('tabs')
   }
 
+  const updateHistory = (h) => { setHistory(h); saveHistory(h) }
+
+  // History is newest first, so an edited date can move a workout
+  const saveSession = (edited) => {
+    const next = history.map(h => (h.id === edited.id ? edited : h))
+    updateHistory(next.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id))
+    pushToast('Workout updated')
+  }
+
   const logWorkout = (routineId) => {
     const routine = program.routines[routineId]
     if (!routine) return
@@ -184,8 +193,8 @@ export default function App() {
         id: e.id,
         name: e.name,
         sets: Array.from({ length: e.sets }, (_, i) => ({
-          weight: last?.sets?.[i]?.weight ?? '',
-          reps: last?.sets?.[i]?.reps ?? '',
+          ...blankSet(),
+          ...last?.sets?.[i],
           done: true,
         })),
       }
@@ -251,7 +260,7 @@ export default function App() {
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 64 }}>
         {tab === 'home' && <HomeScreen activeSession={session} onResume={() => setView('workout')} onDiscard={discardWorkout} onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} gym={gym} gyms={gyms} onPickGym={(id) => updateGyms({ ...gymState, activeId: id })} onEditGyms={() => setTab('settings')} todaysPlan={todaysPlan} deload={deload} onPlanDeload={() => setPlanningDeload(true)} onEndDeload={endDeload} />}
-        {tab === 'history' && <HistoryTab history={history} onClear={() => { saveHistory([]); setHistory([]) }} />}
+        {tab === 'history' && <HistoryTab history={history} program={program} onClear={() => updateHistory([])} onSaveSession={saveSession} onDeleteSession={(id) => { updateHistory(history.filter(h => h.id !== id)); pushToast('Workout deleted') }} />}
         {tab === 'program' && <ExerciseEditor program={program} onUpdateProgram={updateProgram} onAddToast={pushToast} aclMode={aclMode} gym={gym} />}
         {tab === 'settings' && <SettingsTab gyms={gyms} activeGymId={gym.id} onSaveGym={saveGym} onDeleteGym={deleteGym} deload={deload} deloadSettings={deloadSettings} onDeloadSettings={updateDeloadSettings} onPlanDeload={() => setPlanningDeload(true)} onEndDeload={endDeload} onResetProgram={() => { updateProgram(resetToDefault()); pushToast('Program reset to defaults') }} aclMode={aclMode} onAclModeChange={updateAclMode} plateIncrements={plateIncrements} onPlateIncrementsChange={updatePlateIncrements} onToast={pushToast} />}
       </div>

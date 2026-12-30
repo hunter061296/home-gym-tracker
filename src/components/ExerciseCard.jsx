@@ -1,23 +1,31 @@
 import { useState } from 'react'
 import { EXERCISE_SVGS } from './ExerciseSVGs'
 import { getGifUrl, getYuhonaImages } from '../data/exerciseImages'
-import { usesBands } from '../services/localExercises'
-import { BAND_LEVELS } from '../data/equipment'
+import { usesBands, measureFor, equipmentFor } from '../services/localExercises'
+import { loadPlateSettings } from '../services/storage'
+import { warmupSets } from '../utils/warmup'
+import { blankSet } from '../utils/session'
+import { fieldsFor, SetField, HoldButton } from './SetFields'
+import PlateSheet from './PlateSheet'
 import { kneeTag } from '../data/kneeSafety'
-import { getSetEntries, formatSetsSummary, fmtSetShort } from '../utils/sets'
+import { getSetEntries, formatSetsSummary, fmtSet } from '../utils/sets'
 
 
-export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, aclMode, isPulsing, onSetComplete, progressionPrompt, onSwap, onSkip }) {
+export default function ExerciseCard({ exercise, state, lastPerformance, plateIncrements = [], onUpdateState, aclMode, isPulsing, onSetComplete, progressionPrompt, onSwap, onSkip, supersetLabel }) {
   const [showHowTo, setShowHowTo] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const [activeSetIdx, setActiveSetIdx] = useState(null)
   const [dismissedPrompts, setDismissedPrompts] = useState([])
 
-  const sets = getSetEntries(state)
-  const allDone = sets.length > 0 && sets.every(s => s.done)
-  const doneSets = sets.filter(s => s.done).length
-  const totalCount = sets.length
+  const sets = state.sets // includes warm-ups, which don't count towards progress
+  const working = getSetEntries(state)
+  const allDone = working.length > 0 && working.every(s => s.done)
+  const doneSets = working.filter(s => s.done).length
+  const totalCount = working.length
   const nextSetIdx = sets.findIndex(s => !s.done)
+  const hasWarmup = sets.some(s => s.warmup)
+  const workingIndex = (i) => sets.slice(0, i).filter(s => !s.warmup).length
+  const prevFor = (i) => (sets[i].warmup ? null : lastPerformance?.sets?.[workingIndex(i)])
 
   const instructions = exercise.instructions || []
   const gifUrl = getGifUrl(exercise)
@@ -28,6 +36,11 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const secondary = exercise.secondaryMuscles || []
 
   const bands = usesBands(exercise)
+  const measure = measureFor(exercise)
+  const fields = fieldsFor(measure, bands)
+  const weighted = measure === 'reps' && !bands
+  const barbell = weighted && equipmentFor(exercise).includes('barbell')
+  const [platesFor, setPlatesFor] = useState(null) // weight shown in the plate calculator
 
   // Progression prompt visibility
   const isPromptDismissed = progressionPrompt && dismissedPrompts.includes(progressionPrompt.type)
@@ -40,26 +53,27 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
     onUpdateState({ ...state, sets: next })
   }
 
-  const toggleSetDone = (i) => {
-    const s = sets[i]
-    const turningOn = !s.done
-    const prev = lastPerformance?.sets?.[i]
-    const patch = { done: turningOn }
-    // Auto-fill from last time so a quick tap logs the same weight/reps.
-    if (turningOn) {
-      if (!s.weight && prev?.weight) patch.weight = String(prev.weight)
-      if (!s.reps && prev?.reps) patch.reps = String(prev.reps)
-    }
-    updateSet(i, patch)
-    if (turningOn && onSetComplete) onSetComplete(i)
+  const completeSet = (i, values = {}) => {
+    const s = { ...sets[i], ...values }
+    const prev = prevFor(i)
+    // Auto-fill from last time so a quick tap logs the same numbers.
+    for (const { key } of fields) if (!s[key] && prev?.[key]) s[key] = String(prev[key])
+    updateSet(i, { ...s, done: true })
+    onSetComplete?.({ warmup: !!s.warmup, number: workingIndex(i) + 1, done: doneSets + (s.warmup ? 0 : 1), total: totalCount })
   }
 
-  const addSet = () => {
-    onUpdateState({ ...state, sets: [...sets, { weight: '', reps: '', done: false }] })
+  const toggleSetDone = (i) => (sets[i].done ? updateSet(i, { done: false }) : completeSet(i))
+
+  const addSet = () => onUpdateState({ ...state, sets: [...sets, blankSet()] })
+
+  const toggleWarmup = () => {
+    const first = working.find(s => !s.done) || working[0]
+    const weight = first.weight || lastPerformance?.sets?.find(s => s.weight)?.weight
+    onUpdateState({ ...state, sets: hasWarmup ? working : [...warmupSets(weight, { barbell, bar: loadPlateSettings().bar }), ...sets] })
   }
 
   const removeLastSet = () => {
-    if (sets.length <= 1) return
+    if (totalCount <= 1) return
     onUpdateState({ ...state, sets: sets.slice(0, -1) })
   }
 
@@ -106,7 +120,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
       <div style={{ padding: '16px 16px 8px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div style={{ flex: 1, minWidth: 0, paddingRight: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
-            <h3 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{exercise.name}</h3>
+            <h3 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{supersetLabel && <span style={{ color: '#a78bfa', marginRight: 8 }}>{supersetLabel}</span>}{exercise.name}</h3>
             {knee && (
               <span style={{ fontSize: 11, padding: '2px 7px', borderRadius: 20, background: 'rgba(217,119,6,0.25)', color: '#fbbf24', fontWeight: 600 }}>
                 {knee === 'avoid' ? '⚠️ High knee load' : '⚠️ Check knee'}
@@ -118,7 +132,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
               </span>
             )}
           </div>
-          <p style={{ color: '#0F6E56', fontSize: 14, fontWeight: 600, margin: 0 }}>{exercise.sets} sets × {exercise.reps}</p>
+          <p style={{ color: '#0F6E56', fontSize: 14, fontWeight: 600, margin: 0 }}>{exercise.sets} set{exercise.sets === 1 ? '' : 's'} × {exercise.reps}</p>
           {exercise.swappedFrom && <p style={{ color: '#34d399', fontSize: 12, margin: '2px 0 0' }}>Instead of {exercise.swappedFrom}</p>}
           {target && (
             <p style={{ color: '#888780', fontSize: 12, margin: '2px 0 0', textTransform: 'capitalize' }}>
@@ -217,56 +231,30 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           <span style={{ flex: 1, color: '#555452', fontSize: 11 }}>
             {lastPerformance ? `Prev · ${fmtDate(lastPerformance.date)}` : 'Prev'}
           </span>
-          <span style={{ width: bands ? 80 : 68, color: '#555452', fontSize: 11, textAlign: 'center' }}>{bands ? 'band' : 'kg'}</span>
-          <span style={{ width: 56, color: '#555452', fontSize: 11, textAlign: 'center' }}>reps</span>
+          {fields.map(f => <span key={f.key} style={{ width: f.width, color: '#888780', fontSize: 11, textAlign: 'center', flexShrink: 0 }}>{f.label}</span>)}
+          {measure === 'time' && <span style={{ width: 74, flexShrink: 0 }} />}
           <span style={{ width: 40 }} />
         </div>
 
         {sets.map((s, i) => {
-          const prev = lastPerformance?.sets?.[i]
+          const prev = prevFor(i)
+          const name = s.warmup ? `warm-up ${i + 1}` : `set ${workingIndex(i) + 1}`
           const isNext = isPulsing && i === nextSetIdx
           return (
             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <div style={{ width: 26, height: 36, borderRadius: 8, background: s.done ? 'rgba(34,197,94,0.12)' : '#0F0F0E', border: `1px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.done ? '#22C55E' : isNext ? '#0F6E56' : '#888780', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
-                {i + 1}
+                {s.warmup ? 'W' : workingIndex(i) + 1}
               </div>
               <span style={{ flex: 1, color: '#555452', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {prev ? fmtSetShort(prev) : '—'}
+                {s.warmup ? 'Warm-up' : prev ? fmtSet(prev, true) : '—'}
               </span>
-              {bands ? (
-                <select
-                  aria-label={`Band for set ${i + 1}`}
-                  value={s.weight}
-                  onChange={e => updateSet(i, { weight: e.target.value })}
-                  style={{ width: 80, padding: '9px 2px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 13, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
-                >
-                  <option value="">–</option>
-                  {s.weight && !BAND_LEVELS.includes(s.weight) && <option value={s.weight}>{s.weight}</option>}
-                  {BAND_LEVELS.map(b => <option key={b} value={b}>{b}</option>)}
-                </select>
-              ) : (
-                <input
-                  inputMode="decimal"
-                  value={s.weight}
-                  onChange={e => updateSet(i, { weight: e.target.value })}
-                  placeholder={prev?.weight != null && prev?.weight !== '' ? String(prev.weight) : '–'}
-                  style={{ width: 68, padding: '9px 8px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
-                  onFocus={e => { e.target.style.borderColor = '#0F6E56'; setActiveSetIdx(i) }}
-                  onBlur={e => e.target.style.borderColor = '#2A2A28'}
-                />
-              )}
-              <input
-                inputMode="numeric"
-                value={s.reps}
-                onChange={e => updateSet(i, { reps: e.target.value })}
-                placeholder={prev?.reps != null && prev?.reps !== '' ? String(prev.reps) : '–'}
-                style={{ width: 56, padding: '9px 8px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none', boxSizing: 'border-box' }}
-                onFocus={e => e.target.style.borderColor = '#0F6E56'}
-                onBlur={e => e.target.style.borderColor = '#2A2A28'}
-              />
+              {fields.map(f => (
+                <SetField key={f.key} field={f} set={s} prev={prev} label={`${f.label}, ${name}`} onChange={patch => updateSet(i, patch)} onFocus={() => setActiveSetIdx(i)} />
+              ))}
+              {measure === 'time' && <HoldButton onStop={secs => completeSet(i, { secs: String(secs) })} />}
               <button
                 onClick={() => toggleSetDone(i)}
-                aria-label={s.done ? `Set ${i + 1} done` : `Mark set ${i + 1} done`}
+                aria-label={s.done ? `${name[0].toUpperCase()}${name.slice(1)} done` : `Mark ${name} done`}
                 style={{
                   width: 40, height: 40, borderRadius: '50%', flexShrink: 0,
                   border: `2px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`,
@@ -287,7 +275,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         })}
 
         {/* Quick-fill weight chips (customizable in Settings) */}
-        {!bands && plateIncrements.length > 0 && (
+        {weighted && plateIncrements.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', padding: '4px 0 2px' }}>
             <span style={{ color: '#555452', fontSize: 11, flexShrink: 0 }}>kg</span>
             {plateIncrements.map(inc => (
@@ -310,7 +298,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           >
             + Add set
           </button>
-          {sets.length > 1 && (
+          {totalCount > 1 && (
             <button
               onClick={removeLastSet}
               aria-label="Remove last set"
@@ -322,11 +310,15 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
         </div>
       </div>
 
-      {/* Change this exercise for today */}
-      <div style={{ display: 'flex', gap: 8, padding: '0 16px 14px' }}>
+      {/* Tools, and changes for today only */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 16px 14px' }}>
+        {weighted && !allDone && <button onClick={toggleWarmup} style={changeBtn}>{hasWarmup ? 'Remove warm-up' : '+ Warm-up'}</button>}
+        {barbell && <button onClick={() => setPlatesFor(sets[nextSetIdx]?.weight || working[totalCount - 1]?.weight || lastPerformance?.sets?.find(s => s.weight)?.weight || '')} style={changeBtn}>Plates</button>}
         <button onClick={onSwap} style={changeBtn}>⇄ Swap</button>
         {onSkip && !allDone && <button onClick={onSkip} style={changeBtn}>{doneSets ? 'Skip remaining sets' : 'Remove'}</button>}
       </div>
+
+      {platesFor !== null && <PlateSheet weight={platesFor} onClose={() => setPlatesFor(null)} />}
 
       {/* How-to */}
       {instructions.length > 0 && (
@@ -355,7 +347,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   )
 }
 
-const changeBtn = { flex: 1, padding: '9px 0', borderRadius: 8, border: 'none', background: '#2A2A28', color: '#F0EEE8', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }
+const changeBtn = { flex: '1 1 40%', padding: '9px 0', borderRadius: 8, border: 'none', background: '#2A2A28', color: '#F0EEE8', fontSize: 13, fontWeight: 600, cursor: 'pointer', minHeight: 40 }
 
 function AnimatedJpg({ urls, name }) {
   return (

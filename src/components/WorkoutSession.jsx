@@ -5,6 +5,8 @@ import SwapSheet from './SwapSheet'
 import ExerciseSearchModal from './ExerciseSearchModal'
 import { toProgramExercise, isAvailable } from '../utils/gymPlan'
 import { startingState } from '../utils/session'
+import { supersetGroups, removeFromList } from '../utils/supersets'
+import { typeConfig } from '../data/defaultProgram'
 import { loadTimerSettings } from '../services/storage'
 import { getDefaultRestTime } from '../data/timerCategories'
 import { initAudioContext, playBeep } from '../services/timerAudio'
@@ -40,8 +42,9 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     for (const ex of exercises) m[ex.id] = session.deload ? null : getProgressionPrompt(ex, history)
     return m
   }, [history, exercises])
-  const typeLabel = session.routineName || (session.type === 'upper' ? 'Upper Day' : 'Lower Day')
-  const typeColor = session.type === 'upper' ? '#185FA5' : '#0F6E56'
+  const typeLabel = session.routineName || typeConfig(session.type).label
+  const typeColor = typeConfig(session.type).color
+  const supersets = supersetGroups(exercises)
 
   // Keep timerRef in sync with state (needed for the stable interval)
   useEffect(() => { timerRef.current = timerState }, [timerState])
@@ -112,32 +115,44 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     return () => clearInterval(id)
   }, []) // mount only — reads live values via refs
 
-  const handleSetComplete = (exIdx, setIdx) => {
+  const handleSetComplete = (exIdx, { warmup, number, done, total }) => {
     // Init audio context on first user gesture inside workout
     initAudioContext()
+
+    // How many working sets each exercise has done, counting the one just finished
+    const doneAt = k => (k === exIdx ? done : doneCount(session.exerciseStates[k]))
+    const isFinished = k => (k === exIdx ? done >= total : isExerciseComplete(session.exerciseStates[k]))
+
+    // Superset: go straight to the next exercise that is behind, and rest after the round
+    const group = supersets[exIdx]?.members
+    if (group && !warmup) {
+      const next = group.find(k => k > exIdx && !isFinished(k) && doneAt(k) < done)
+      const upNext = next ?? group.find(k => !isFinished(k))
+      if (upNext !== undefined && upNext !== exIdx) scrollToExercise(upNext)
+      if (next !== undefined) return setTimerState(null)
+    }
+    if (exercises.every((_, k) => isFinished(k))) return // nothing left to rest for
 
     const settings = settingsRef.current
     if (!settings.autoStart) return
 
     const exercise = exercises[exIdx]
-    const setNumber = setIdx + 1 // 1-indexed for display
-    const isLastSet = setNumber === exercise.sets
-    const isLastExercise = exIdx === exercises.length - 1
-    if (isLastSet && isLastExercise) return // don't timer after final set of final exercise
-
-    const restDuration = exercise.restSeconds || getDefaultRestTime(exercise.name, settings.restTimes)
+    const fullRest = exercise.restSeconds || getDefaultRestTime(exercise.name, settings.restTimes)
+    const restDuration = warmup ? Math.min(45, fullRest) : fullRest
 
     setTimerState({
       startTime: Date.now(),
       duration: restDuration,
       exerciseName: exercise.name,
       exerciseId: exercise.id,
-      setNumber,
-      totalSets: exercise.sets,
+      setNumber: warmup ? 0 : number,
+      totalSets: total,
       sheetOpen: true,
       finished: false,
     })
   }
+
+  const scrollToExercise = (i) => document.getElementById(`exercise-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   const adjustTimer = (delta) => {
     setTimerState(s => {
@@ -158,18 +173,21 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
   // original stays with just those sets and `replacement` follows it.
   const changeExercise = (i, replacement) => {
     const state = session.exerciseStates[i]
-    const doneSets = state.sets.filter(s => s.done)
+    const doneSets = doneCount(state) ? state.sets.filter(s => s.done) : [] // warm-ups alone aren't worth keeping
     const nextEx = []
     const nextStates = []
     if (doneSets.length) {
-      nextEx.push(exercises[i])
+      nextEx.push(replacement ? { ...exercises[i], supersetWithNext: !!supersets[i] } : exercises[i])
       nextStates.push({ ...state, sets: doneSets })
     }
     if (replacement) {
-      const sets = Math.max(1, exercises[i].sets - doneSets.length)
+      const sets = Math.max(1, exercises[i].sets - doneCount(state))
       const ex = { ...replacement, sets }
       nextEx.push(ex)
       nextStates.push(startingState(ex, history, session.deload && { style: session.deload }))
+    }
+    if (!nextEx.length) {
+      return onUpdate({ ...session, exercises: removeFromList(exercises, i), exerciseStates: session.exerciseStates.filter((_, k) => k !== i) })
     }
     const splice = (list, items) => [...list.slice(0, i), ...items, ...list.slice(i + 1)]
     onUpdate({ ...session, exercises: splice(exercises, nextEx), exerciseStates: splice(session.exerciseStates, nextStates) })
@@ -249,8 +267,8 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
       {/* Exercise cards */}
       <div style={{ padding: '16px 16px 32px', maxWidth: 480, margin: '0 auto' }}>
         {exercises.map((exercise, i) => (
+          <div key={exercise.id} id={`exercise-${i}`} style={{ scrollMarginTop: 110 }}>
           <ExerciseCard
-            key={exercise.id}
             exercise={exercise}
             state={session.exerciseStates[i]}
             lastPerformance={lastByExercise[exercise.id]}
@@ -258,11 +276,13 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
             onUpdateState={s => updateState(exercise.id, s)}
             aclMode={aclMode}
             isPulsing={pulseExId === exercise.id}
-            onSetComplete={(setIdx) => handleSetComplete(i, setIdx)}
+            onSetComplete={(info) => handleSetComplete(i, info)}
+            supersetLabel={supersets[i]?.label}
             progressionPrompt={progressionPrompts[exercise.id]}
             onSwap={() => setSwapIdx(i)}
             onSkip={exercises.length > 1 ? () => changeExercise(i, null) : null}
           />
+          </div>
         ))}
 
         <button onClick={() => setAdding(true)} style={{ width: '100%', padding: '12px 0', marginBottom: 16, borderRadius: 12, background: 'transparent', border: '1px dashed #3a3a38', color: '#34d399', fontSize: 14, fontWeight: 600, cursor: 'pointer', minHeight: 44 }}>+ Add exercise</button>

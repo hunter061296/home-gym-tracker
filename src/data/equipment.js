@@ -13,7 +13,17 @@ export const EQUIPMENT = [
   { id: 'machine',    label: 'Weight machines' },
   { id: 'ball',       label: 'Exercise ball' },
   { id: 'ab_wheel',   label: 'Ab wheel' },
+  { id: 'cardio',     label: 'Cardio machines' },
 ]
+// How an exercise is logged: 'reps' (with kg or a band), 'time' (seconds) or 'cardio'
+// (minutes and distance). `lib` is its library entry, if any.
+export function measureOf(exercise, lib) {
+  const set = exercise.measure || lib?.measure
+  if (set) return set
+  const name = exerciseKey(exercise)
+  return /\b(planks?|side bridge|isometric|wall sit|l sit|dead hang|holds?)\b/.test(name) && !/push ?up/.test(name) ? 'time' : 'reps'
+}
+
 export const ALL_EQUIPMENT = EQUIPMENT.map(e => e.id)
 
 // Band strengths, lightest first. Logged in place of a weight in kg.

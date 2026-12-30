@@ -1,5 +1,6 @@
 import { DEFAULT_PROGRAM, DEFAULT_OVERLOAD } from '../data/defaultProgram'
 import { ALL_EQUIPMENT } from '../data/equipment'
+import { PLATES } from '../utils/plates'
 
 function readJson(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback }
@@ -228,9 +229,16 @@ export const DEFAULT_GYMS = {
 }
 export function loadGyms() {
   const g = readJson('gyms', null)
-  return g?.gyms?.length ? g : DEFAULT_GYMS
+  if (!g?.gyms?.length) return DEFAULT_GYMS
+  // Cardio machines were added later: a fully equipped gym should have them too
+  const before = ALL_EQUIPMENT.filter(id => id !== 'cardio')
+  return { ...g, gyms: g.gyms.map(x => (!x.hasCardioOption && before.every(id => x.equipment.includes(id)) ? { ...x, hasCardioOption: true, equipment: ALL_EQUIPMENT } : x)) }
 }
-export const saveGyms = (g) => writeJson('gyms', g)
+export const saveGyms = (g) => writeJson('gyms', { ...g, gyms: g.gyms.map(x => ({ ...x, hasCardioOption: true })) })
+
+// ── Plate calculator ─────────────────────────────────────────────────────────
+export const loadPlateSettings = () => ({ bar: 20, plates: PLATES, ...readJson('plate_calculator', {}) })
+export const savePlateSettings = (s) => writeJson('plate_calculator', s)
 
 // ── The user's own exercises ─────────────────────────────────────────────────
 export const loadCustomExercises = () => readJson('custom_exercises', [])
@@ -249,6 +257,7 @@ const EXPORT_KEYS = {
   deloadSettings: 'deload_settings',
   gyms: 'gyms',
   customExercises: 'custom_exercises',
+  plateCalculator: 'plate_calculator',
 }
 
 export function exportAllData() {

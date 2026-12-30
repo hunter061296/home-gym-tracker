@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
+import { DAY_NAMES, TYPE_CONFIG, typeConfig } from '../data/defaultProgram'
 import { loadBodyweight, loadDeloadAcknowledged, saveDeloadAcknowledged } from '../services/storage'
 import MiniChart from './MiniChart'
 import { doneCount } from '../utils/sets'
@@ -33,9 +33,10 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
   const isRest = routineId === 'rest'
   const routine = isRest ? null : program.routines[routineId]
   const type = routine?.type || 'rest'
-  const cfg = { ...TYPE_CONFIG[type] }
+  const cfg = { ...(isRest ? TYPE_CONFIG.rest : typeConfig(type)) }
   if (routine) cfg.label = routine.name
   const exercises = routine ? todaysPlan(routine) : []
+  const scheduledTypes = [...new Set(Object.values(program.schedule).map(id => program.routines[id]?.type).filter(Boolean))]
   const totalSets = exercises.reduce((a, e) => a + e.sets, 0)
   const streak = calcStreak(history)
   const lastW = history[0]
@@ -144,7 +145,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {Object.values(program.routines).map(r => (
                   <button key={r.id} onClick={() => { setShowLogPicker(false); setConfirmLog(r.id) }}
-                    style={{ padding: '10px 14px', borderRadius: 10, background: r.type === 'upper' ? 'rgba(24,95,165,0.15)' : 'rgba(15,110,86,0.15)', color: r.type === 'upper' ? '#60a5fa' : '#34d399', fontSize: 13, fontWeight: 600, border: `1px solid ${r.type === 'upper' ? 'rgba(24,95,165,0.35)' : 'rgba(15,110,86,0.35)'}`, cursor: 'pointer', minHeight: 44, textAlign: 'left' }}>
+                    style={{ padding: '10px 14px', borderRadius: 10, background: typeConfig(r.type).bg, color: typeConfig(r.type).text, fontSize: 13, fontWeight: 600, border: `1px solid ${typeConfig(r.type).border}`, cursor: 'pointer', minHeight: 44, textAlign: 'left' }}>
                     {r.name}
                   </button>
                 ))}
@@ -169,7 +170,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
             const r = program.routines[rId]
             const t = r?.type || 'rest'
             const isToday = d === dow
-            const dot = t === 'upper' ? '#185FA5' : t === 'lower' ? '#0F6E56' : '#2A2A28'
+            const dot = t === 'rest' ? '#2A2A28' : typeConfig(t).color
             return (
               <div
                 key={d}
@@ -189,9 +190,8 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
             )
           })}
         </div>
-        <div style={{ display: 'flex', gap: 14, marginTop: 8 }}>
-          <Dot color="#185FA5" label="Upper" />
-          <Dot color="#0F6E56" label="Lower" />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 8 }}>
+          {scheduledTypes.map(t => <Dot key={t} color={typeConfig(t).color} label={typeConfig(t).label} />)}
           <Dot color="#2A2A28" label="Rest" />
         </div>
       </div>
@@ -202,7 +202,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
         <StatCard
           label="Last Workout"
           value={lastW ? fmtDate(lastW.date) : '—'}
-          sub={lastW ? cap(lastW.type) + ' Day' : 'none yet'}
+          sub={lastW ? lastW.routineName || typeConfig(lastW.type).label : 'none yet'}
         />
       </div>
 
@@ -354,5 +354,3 @@ function fmtFullDate(dateStr) {
   if (diff === 1) return 'Yesterday'
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
 }
-
-function cap(s) { return s ? s[0].toUpperCase() + s.slice(1) : '' }

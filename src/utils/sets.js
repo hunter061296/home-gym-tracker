@@ -16,9 +16,10 @@ export function getIsoWeek(date = new Date()) {
   return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`
 }
 
+// Working sets only: warm-ups never count towards records, progression or totals.
 export function getSetEntries(state) {
   if (!state) return []
-  if (Array.isArray(state.sets)) return state.sets
+  if (Array.isArray(state.sets)) return state.sets.filter(s => !s.warmup)
   if (Array.isArray(state.completedSets)) {
     return state.completedSets.map(done => ({ weight: '', reps: '', done: !!done }))
   }
@@ -41,36 +42,27 @@ export function isExerciseComplete(state) {
 // "12.5" → "12.5kg"; band levels such as "Medium" stay as they are.
 const fmtWeight = w => (isNaN(parseFloat(w)) ? String(w) : `${w}kg`)
 
-// Compact label for a single set, e.g. "12.5×10" / "12.5kg" / "10".
-export function fmtSetShort(s) {
+const has = v => v !== '' && v != null
+
+// Label for one set: "12.5kg×10", "Medium×12", "10 reps", "45s", "20 min · 3 km".
+// `short` drops the kg unit, for tight columns.
+export function fmtSet(s, short = false) {
   if (!s) return '—'
-  const w = s.weight !== '' && s.weight != null ? String(s.weight) : ''
-  const r = s.reps !== '' && s.reps != null ? String(s.reps) : ''
-  if (w && r) return `${w}×${r}`
-  if (w) return fmtWeight(w)
-  if (r) return `${r} reps`
+  if (has(s.secs)) return `${s.secs}s`
+  if (has(s.mins) || has(s.km)) return [has(s.mins) && `${s.mins} min`, has(s.km) && `${s.km} km`].filter(Boolean).join(' · ')
+  if (has(s.weight) && has(s.reps)) return `${short ? s.weight : fmtWeight(s.weight)}×${s.reps}`
+  if (has(s.weight)) return fmtWeight(s.weight)
+  if (has(s.reps)) return `${s.reps} reps`
   return s.done ? '✓' : '—'
 }
 
-// One-line summary of the sets actually performed, e.g. "12.5kg×10, 12.5kg×10, 12.5kg×8".
-// Falls back to the old free-text weight string for legacy entries.
+// One-line summary of the sets actually performed, e.g. "12.5kg×10, 12.5kg×8".
+// Falls back to the old free-text weight string for legacy entries, and to nothing
+// when sets were only ticked off.
 export function formatSetsSummary(state) {
-  if (state && Array.isArray(state.sets)) {
-    const done = state.sets.filter(s => s.done)
-    if (!done.length) return ''
-    // If no weight/reps were logged (pure checkmarks), show nothing rather than "✓, ✓, ✓".
-    const hasNumbers = done.some(s => (s.weight !== '' && s.weight != null) || (s.reps !== '' && s.reps != null))
-    if (!hasNumbers) return ''
-    return done.map(s => {
-      const w = s.weight !== '' && s.weight != null ? fmtWeight(s.weight) : ''
-      const r = s.reps !== '' && s.reps != null ? `${s.reps}` : ''
-      if (w && r) return `${w}×${r}`
-      if (w) return w
-      if (r) return `${r} reps`
-      return '✓'
-    }).join(', ')
-  }
-  return state?.weight || ''
+  if (!Array.isArray(state?.sets)) return state?.weight || ''
+  const done = getSetEntries(state).filter(s => s.done)
+  return done.some(s => fmtSet(s) !== '✓') ? done.map(s => fmtSet(s)).join(', ') : ''
 }
 
 // Permanent identity of an exercise, shared by every routine that uses it.
@@ -116,7 +108,7 @@ function roundToOne(v) { return Math.round(v * 10) / 10 }
 // Parse a reps string like "8-12" → { min: 8, max: 12 }, "10" → { min: 10, max: 10 }, or null.
 export function parseRepRange(reps) {
   if (!reps) return null
-  const m = String(reps).match(/^(\d+)\s*[-–]\s*(\d+)$/)
+  const m = String(reps).match(/^(\d+)\s*[-–]\s*(\d+)/)
   if (m) return { min: parseInt(m[1], 10), max: parseInt(m[2], 10) }
   const n = parseInt(reps, 10)
   if (!isNaN(n) && n > 0) return { min: n, max: n }
@@ -164,24 +156,38 @@ function earnedIncrease(exercise, sets) {
 const NO_PROMPT = { type: 'none', message: '' }
 
 // Top of the exercise's rep range, used when there is no kg weight to add.
-function topReps(exercise) {
+function topReps(exercise, timed) {
   const po = exercise.progressiveOverload || {}
+  if (timed) return parseRepRange(exercise.reps)?.max || 45
   return (po.type !== 'reps_first' && parseRepRange(exercise.reps)?.max) || po.repRangeMax || 12
 }
 
 const repsDone = sets => sets.filter(s => s.done && setReps(s) > 0)
-const hitTop = (exercise, sets) => {
+const hitTop = (exercise, sets, timed) => {
   const done = repsDone(sets)
-  return done.length >= (exercise.sets || 1) && done.every(s => setReps(s) >= topReps(exercise))
+  return done.length >= (exercise.sets || 1) && done.every(s => setReps(s) >= topReps(exercise, timed))
 }
 
-// Bands and bodyweight: add reps first, then use a heavier band or a harder version.
-function unweightedPrompt(exercise, sets) {
+// Timed holds progress like bodyweight reps, 5 seconds at a time.
+const HOLD_STEP = 5
+const isTimed = sets => sets.some(s => s.secs)
+const secsAsReps = sets => sets.map(s => ({ ...s, reps: s.secs }))
+
+// Bands, bodyweight and holds: add reps or seconds first, then make it harder.
+function unweightedPrompt(exercise, rawSets) {
+  const timed = isTimed(rawSets)
+  const sets = timed ? secsAsReps(rawSets) : rawSets
   const done = repsDone(sets)
-  if (!done.length || exercise.progressiveOverload.type === 'manual') return NO_PROMPT
-  const top = topReps(exercise)
-  if (!hitTop(exercise, sets)) {
-    return { type: 'increase_reps', message: `Add reps until every set reaches ${top}`, badge: `+${exercise.progressiveOverload.repIncrement || 1} rep` }
+  const po = exercise.progressiveOverload
+  if (!done.length || po.type === 'manual') return NO_PROMPT
+  const top = topReps(exercise, timed)
+  const goal = timed ? `${top} seconds` : `${top} reps`
+  if (!hitTop(exercise, sets, timed)) {
+    return {
+      type: 'increase_reps',
+      message: timed ? `Hold longer until every set reaches ${goal}` : `Add reps until every set reaches ${top}`,
+      badge: timed ? `+${HOLD_STEP}s` : `+${po.repIncrement || 1} rep`,
+    }
   }
   const level = BAND_LEVELS.indexOf(done[done.length - 1].weight)
   // On assisted pull-ups the band helps, so progress means a lighter one
@@ -189,8 +195,10 @@ function unweightedPrompt(exercise, sets) {
   return {
     type: 'make_harder',
     message: level >= 0 && next
-      ? `Every set hit ${top} reps. Try the ${next.toLowerCase()} band`
-      : `Every set hit ${top} reps. Make it harder: lower for 3 seconds, pause at the hardest point, or try a tougher version`,
+      ? `Every set hit ${goal}. Try the ${next.toLowerCase()} band`
+      : timed
+        ? `Every set hit ${goal}. Try a tougher version`
+        : `Every set hit ${goal}. Make it harder: lower for 3 seconds, pause at the hardest point, or try a tougher version`,
   }
 }
 
@@ -248,12 +256,16 @@ export function getOverloadTarget(exercise, lastPerf) {
 
   const doneSets = lastPerf.sets.filter(s => s.done && setWeight(s) > 0)
   if (!doneSets.length) {
-    // Bands and bodyweight: keep the band and aim for more reps
-    const done = repsDone(lastPerf.sets)
-    if (!done.length || hitTop(exercise, lastPerf.sets)) return null
+    // Bands, bodyweight and holds: keep the band and aim for a little more
+    const timed = isTimed(lastPerf.sets)
+    const sets = timed ? secsAsReps(lastPerf.sets) : lastPerf.sets
+    const done = repsDone(sets)
+    if (!done.length || hitTop(exercise, sets, timed)) return null
+    const step = timed ? HOLD_STEP : po.repIncrement || 1
     return Array.from({ length: exercise.sets || 1 }, (_, i) => {
-      const prev = setReps(lastPerf.sets[i]) ? lastPerf.sets[i] : done[done.length - 1]
-      return { weight: prev.weight ?? '', reps: String(Math.max(setReps(prev), Math.min(setReps(prev) + (po.repIncrement || 1), topReps(exercise)))) }
+      const prev = setReps(sets[i]) ? sets[i] : done[done.length - 1]
+      const next = String(Math.max(setReps(prev), Math.min(setReps(prev) + step, topReps(exercise, timed))))
+      return timed ? { secs: next } : { weight: prev.weight ?? '', reps: next }
     })
   }
 

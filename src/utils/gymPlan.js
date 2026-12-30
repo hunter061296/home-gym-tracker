@@ -1,5 +1,5 @@
 // Adapts a routine to the equipment at the gym the user picked.
-import { allExercises, equipmentFor, findInLibrary } from '../services/localExercises'
+import { allExercises, equipmentFor, findInLibrary, measureFor } from '../services/localExercises'
 import { DEFAULT_OVERLOAD } from '../data/defaultProgram'
 import { kneeTag } from '../data/kneeSafety'
 import { exerciseKey } from './sets'
@@ -7,6 +7,9 @@ import { exerciseKey } from './sets'
 // Movement patterns, first match wins, with replacements in order of preference.
 // The first one the gym has equipment for is used.
 const PATTERNS = [
+  ['cardio', /treadmill|bike|cycling|elliptical|rowing machine|stair climber|outdoor|jump rope/, [
+    'Treadmill Incline Walk', 'Stationary Bike', 'Elliptical', 'Rowing Machine', 'Outdoor Walk', 'Outdoor Cycling', 'Outdoor Run', 'Jump Rope']],
+  ['hold', /plank|side bridge|isometric/, ['Plank', 'Side Bridge', 'Dead Bug']],
   ['rear_delt', /face pull|rear delt|reverse (pec|machine)|back fly|pull apart/, [
     'Face Pulls', 'Reverse Pec Deck', 'Band Face Pull', 'Band Pull Apart', 'Back Flyes - With Bands']],
   ['lateral_raise', /lateral raise|side lateral/, [
@@ -74,12 +77,22 @@ export function alternativesFor(exercise, gym, { aclMode, exclude = new Set() } 
 }
 
 // Turns a library entry into a program exercise, keeping the plan of the one it replaces.
+const DEFAULTS = {
+  reps: { sets: 3, reps: '10–12' },
+  time: { sets: 3, reps: '30–45 sec' },
+  cardio: { sets: 1, reps: '20 min' },
+}
+
 export function toProgramExercise(lib, base) {
+  const measure = measureFor(lib)
+  const sameMeasure = base && measureFor(base) === measure
   return {
     id: `${base ? base.id : 'custom'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: lib.name,
-    sets: base?.sets ?? 3,
-    reps: base?.reps ?? '10–12',
+    sets: base?.sets ?? DEFAULTS[measure].sets,
+    reps: sameMeasure ? base.reps : DEFAULTS[measure].reps,
+    ...(lib.measure && { measure: lib.measure }),
+    ...(base?.supersetWithNext && { supersetWithNext: true }),
     restSeconds: base?.restSeconds,
     tip: '',
     notes: '',

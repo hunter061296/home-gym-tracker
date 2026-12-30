@@ -10,7 +10,7 @@ const TAGS = {
 }
 
 const AVOID = /\b(squats?|lunges?|jump(s|ing)?|hops?|burpees?|pistols?|skaters?)\b/
-const CHECK = /\b(leg press|leg extensions?|step ups?|cleans?|snatch(es)?|jerks?|thrusters?)\b/
+const CHECK = /\b(leg press|leg extensions?|step ups?|cleans?|snatch(es)?|jerks?|thrusters?|run|running|stair climber)\b/
 
 export function kneeTag(exercise) {
   const key = exerciseKey(exercise)
