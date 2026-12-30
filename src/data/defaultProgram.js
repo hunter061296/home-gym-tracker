@@ -242,6 +242,18 @@ const UPPER_B = [
     ],
   },
   {
+    id: 'ub8', name: 'Dumbbell Bench Press', search: 'dumbbell bench press',
+    sets: 3, reps: '8–12', tip: 'Shoulder blades pinched back, feet flat on the floor', notes: '',
+    yImages: ['Dumbbell_Bench_Press/0.jpg', 'Dumbbell_Bench_Press/1.jpg'],
+    target: 'chest', secondaryMuscles: ['shoulders', 'triceps'],
+    instructions: [
+      'Lie on a flat bench with a dumbbell in each hand at chest height, feet flat on the floor.',
+      'Pinch your shoulder blades together and keep them there for the whole set.',
+      'Press both dumbbells up until your arms are nearly straight.',
+      'Lower over 2 seconds until the dumbbells are level with your chest, elbows about 45° from your body.',
+    ],
+  },
+  {
     id: 'ub3', name: 'Weighted Dips', search: 'weighted dips',
     sets: 4, reps: '8–12', tip: 'Lean forward slightly for more chest involvement', notes: '',
     target: 'triceps', secondaryMuscles: ['chest', 'shoulders'],
