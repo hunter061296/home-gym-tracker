@@ -105,10 +105,29 @@ function syncExercises(exercises, defaultById) {
   })
 }
 
+// One-time update for programs saved before Upper B had a chest press. It runs once, so
+// removing the exercise afterwards sticks.
+function addChestPress(routines) {
+  if (localStorage.getItem('chest_press_added')) return routines
+  localStorage.setItem('chest_press_added', 'true')
+  const upperB = routines['upper-b']
+  if (!upperB?.exercises.length || upperB.exercises.some(e => e.target === 'chest')) return routines
+  const press = DEFAULT_PROGRAM.routines['upper-b'].exercises.find(e => e.target === 'chest')
+  const exercises = [...upperB.exercises]
+  const dips = exercises.findIndex(e => e.id === 'ub3')
+  const at = dips < 0 ? exercises.length : dips
+  if (exercises[at - 1]?.supersetWithNext) exercises.push(press)
+  else exercises.splice(at, 0, press)
+  return { ...routines, 'upper-b': { ...upperB, exercises } }
+}
+
 export function loadProgram() {
   try {
     const raw = localStorage.getItem('workout_program')
-    if (!raw) return JSON.parse(JSON.stringify(DEFAULT_PROGRAM))
+    if (!raw) {
+      localStorage.setItem('chest_press_added', 'true')
+      return JSON.parse(JSON.stringify(DEFAULT_PROGRAM))
+    }
 
     const saved = JSON.parse(raw)
     const defaultById = buildDefaultById()
@@ -129,10 +148,12 @@ export function loadProgram() {
       syncedRoutines[id] = { ...routine, exercises: ensureOverloadField(syncExercises(routine.exercises || [], defaultById)) }
     }
 
-    return {
-      routines: syncedRoutines,
+    const program = {
+      routines: addChestPress(syncedRoutines),
       schedule: saved.schedule || JSON.parse(JSON.stringify(DEFAULT_PROGRAM.schedule)),
     }
+    if (program.routines !== syncedRoutines) saveProgram(program)
+    return program
   } catch {
     return JSON.parse(JSON.stringify(DEFAULT_PROGRAM))
   }
