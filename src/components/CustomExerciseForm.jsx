@@ -9,6 +9,7 @@ export default function CustomExerciseForm({ exercise, initialName = '', onSaved
   const [name, setName] = useState(exercise?.name || initialName)
   const [muscle, setMuscle] = useState(exercise?.primaryMuscles[0] || '')
   const [requires, setRequires] = useState(exercise?.requires || [])
+  const [measure, setMeasure] = useState(exercise?.measure || 'reps')
   const [howTo, setHowTo] = useState((exercise?.instructions || []).join('\n'))
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -23,6 +24,7 @@ export default function CustomExerciseForm({ exercise, initialName = '', onSaved
       name: name.trim(),
       equipment: main || 'body weight',
       requires,
+      measure,
       primaryMuscles: [muscle],
       secondaryMuscles: [],
       instructions: howTo.split('\n').map(l => l.trim()).filter(Boolean),
@@ -42,6 +44,10 @@ export default function CustomExerciseForm({ exercise, initialName = '', onSaved
       <FieldLabel>Main muscle</FieldLabel>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         {MUSCLE_GROUPS.map(g => <Chip key={g.label} active={g.muscles.includes(muscle)} onClick={() => setMuscle(g.muscles[0])}>{g.label}</Chip>)}
+      </div>
+      <FieldLabel>What to log</FieldLabel>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {[['reps', 'Weight and reps'], ['time', 'Seconds held'], ['cardio', 'Minutes and distance']].map(([id, label]) => <Chip key={id} active={measure === id} onClick={() => setMeasure(id)}>{label}</Chip>)}
       </div>
       <FieldLabel>Equipment needed (none = bodyweight)</FieldLabel>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

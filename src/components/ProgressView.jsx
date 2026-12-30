@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { exercisesInHistory, exerciseSeries } from '../utils/stats'
+import { exercisesInHistory, exerciseSeries, progressMetric } from '../utils/stats'
 import { formatSetsSummary } from '../utils/sets'
 import MiniChart from './MiniChart'
 
@@ -19,8 +19,8 @@ export default function ProgressView({ history }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       {exercises.map(ex => {
         const series = exerciseSeries(history, ex)
-        const withWeight = series.filter(p => p.e1rm > 0)
-        const best = withWeight.reduce((m, p) => Math.max(m, p.e1rm), 0)
+        const metric = progressMetric(series)
+        const best = metric ? Math.max(...metric.values) : 0
         const bestTop = series.reduce((m, p) => Math.max(m, p.topWeight), 0)
         const isOpen = openId === ex.key
         const sessionCount = series.length
@@ -36,7 +36,7 @@ export default function ProgressView({ history }) {
                 <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>
                   {sessionCount} session{sessionCount !== 1 ? 's' : ''}
                   {bestTop > 0 && ` · best ${fmtKg(bestTop)}kg`}
-                  {best > 0 && ` · est. 1RM ${fmtKg(best)}kg`}
+                  {metric && ` · ${metric.label.toLowerCase()} ${fmtKg(best)}${metric.unit}`}
                 </p>
               </div>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888780" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }}>
@@ -46,14 +46,14 @@ export default function ProgressView({ history }) {
 
             {isOpen && (
               <div style={{ borderTop: '1px solid #2A2A28', padding: '14px 16px 16px' }}>
-                {withWeight.length >= 2 ? (
+                {metric?.values.length >= 2 ? (
                   <>
-                    <p style={{ color: '#555452', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 6px' }}>Estimated 1RM over time</p>
-                    <MiniChart values={series.map(p => p.e1rm)} />
+                    <p style={{ color: '#555452', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 6px' }}>{metric.label} over time</p>
+                    <MiniChart values={metric.values} />
                   </>
                 ) : (
                   <p style={{ color: '#555452', fontSize: 13, margin: '0 0 12px' }}>
-                    Log weight on at least two sessions to see a trend chart.
+                    {metric || series.length < 2 ? 'Complete this in two sessions to see a trend chart.' : 'Band sessions are listed below.'}
                   </p>
                 )}
 

@@ -49,7 +49,7 @@ export default function CompletionScreen({ session, history, onDone }) {
                 <div key={pr.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                   <span style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pr.name}</span>
                   <span style={{ color: '#fbbf24', fontSize: 14, fontWeight: 700, flexShrink: 0 }}>
-                    {fmtKg(pr.weight)}kg{pr.reps ? ` × ${pr.reps}` : ''}
+                    {pr.text}
                   </span>
                 </div>
               ))}
@@ -122,10 +122,6 @@ export default function CompletionScreen({ session, history, onDone }) {
       </div>
     </div>
   )
-}
-
-function fmtKg(n) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1)
 }
 
 function Stat({ value, unit, label, color }) {

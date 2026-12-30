@@ -1,12 +1,13 @@
 import HOME_GYM from '../data/exerciseLibrary'
 import COMMERCIAL_GYM from '../data/commercialGymExercises'
 import BAND_EXERCISES from '../data/bandExercises'
+import CARDIO_EXERCISES from '../data/cardioExercises'
 import GYM_LIBRARY from '../data/gymLibrary'
-import { requiredEquipment } from '../data/equipment'
+import { requiredEquipment, measureOf } from '../data/equipment'
 import { exerciseKey } from '../utils/sets'
 import { loadCustomExercises, saveCustomExercises } from './storage'
 
-const BUILT_IN = [...COMMERCIAL_GYM, ...BAND_EXERCISES, ...HOME_GYM, ...GYM_LIBRARY]
+const BUILT_IN = [...COMMERCIAL_GYM, ...BAND_EXERCISES, ...CARDIO_EXERCISES, ...HOME_GYM, ...GYM_LIBRARY]
 const BUILT_IN_BY_KEY = new Map()
 for (const ex of BUILT_IN) {
   const key = exerciseKey(ex)
@@ -35,6 +36,7 @@ export function findInLibrary(exercise) {
 }
 
 export const equipmentFor = (exercise) => requiredEquipment(exercise, findInLibrary(exercise))
+export const measureFor = (exercise) => measureOf(exercise, findInLibrary(exercise))
 export const usesBands = (exercise) => equipmentFor(exercise).includes('bands')
 
 export const YUHONAS_BASE =
@@ -55,6 +57,7 @@ export const MUSCLE_GROUPS = [
   { label: 'Forearms',    muscles: ['forearms'] },
   { label: 'Hips',        muscles: ['abductors', 'adductors'] },
   { label: 'Neck',        muscles: ['neck'] },
+  { label: 'Cardio',      muscles: ['cardio'] },
 ]
 
 export const EQUIPMENT_GROUPS = [
@@ -67,6 +70,7 @@ export const EQUIPMENT_GROUPS = [
   { label: 'Kettlebell',  value: 'kettlebell' },
   { label: 'Smith',       value: 'smith' },
   { label: 'Ball',        value: 'ball' },
+  { label: 'Cardio',      value: 'cardio' },
 ]
 
 function normalize(s) {

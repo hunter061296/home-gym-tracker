@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { DEFAULT_OVERLOAD } from '../data/defaultProgram'
 import { repsToProgress } from '../utils/sets'
+import { measureFor } from '../services/localExercises'
 
 export default function EditExerciseModal({ exercise, onSave, onClose }) {
+  const measure = measureFor(exercise)
   const [sets, setSets] = useState(String(exercise.sets))
   const [reps, setReps] = useState(exercise.reps)
   const [tip, setTip] = useState(exercise.tip)
@@ -88,12 +90,12 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
           />
         </Field>
 
-        <Field label="Reps / Range">
+        <Field label={measure === 'time' ? 'Seconds to hold' : measure === 'cardio' ? 'Target' : 'Reps / Range'}>
           <input
             type="text"
             value={reps}
             onChange={e => setReps(e.target.value)}
-            placeholder="e.g. 8–12 or 20"
+            placeholder={measure === 'time' ? 'e.g. 30–45 sec' : measure === 'cardio' ? 'e.g. 20 min' : 'e.g. 8–12 or 20'}
             style={inputStyle}
           />
         </Field>
@@ -130,7 +132,7 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
         </Field>
 
         {/* ── Progressive Overload Section ── */}
-        <div style={{ marginBottom: 16, padding: '14px 14px 10px', borderRadius: 12, background: '#0F0F0E', border: poEnabled ? '1px solid #0F6E56' : '1px solid #2A2A28' }}>
+        {measure !== 'cardio' && <div style={{ marginBottom: 16, padding: '14px 14px 10px', borderRadius: 12, background: '#0F0F0E', border: poEnabled ? '1px solid #0F6E56' : '1px solid #2A2A28' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: poEnabled ? 12 : 0 }}>
             <label style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={poEnabled ? '#34d399' : '#888780'} strokeWidth="2" strokeLinecap="round">
@@ -155,7 +157,8 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
             </button>
           </div>
 
-          {poEnabled && (
+          {poEnabled && measure === 'time' && <p style={{ color: '#888780', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>Adds 5 seconds once every set reaches the target.</p>}
+          {poEnabled && measure === 'reps' && (
             <div>
               {/* Overload strategy: weight_first / reps_first / manual */}
               <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
@@ -248,7 +251,7 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
               )}
             </div>
           )}
-        </div>
+        </div>}
 
         <button
           onClick={handleSave}

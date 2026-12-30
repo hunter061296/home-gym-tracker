@@ -3,8 +3,17 @@ export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const TYPE_CONFIG = {
   upper: { label: 'Upper', color: '#185FA5', bg: 'rgba(24,95,165,0.12)', border: 'rgba(24,95,165,0.35)', text: '#60a5fa' },
   lower: { label: 'Lower', color: '#0F6E56', bg: 'rgba(15,110,86,0.12)', border: 'rgba(15,110,86,0.35)', text: '#34d399' },
+  push:  { label: 'Push', color: '#A8491F', bg: 'rgba(168,73,31,0.14)', border: 'rgba(168,73,31,0.4)', text: '#fb923c' },
+  pull:  { label: 'Pull', color: '#6D3FC0', bg: 'rgba(109,63,192,0.14)', border: 'rgba(109,63,192,0.4)', text: '#a78bfa' },
+  legs:  { label: 'Legs', color: '#0E7490', bg: 'rgba(14,116,144,0.14)', border: 'rgba(14,116,144,0.4)', text: '#22d3ee' },
+  full:  { label: 'Full body', color: '#B02A5B', bg: 'rgba(176,42,91,0.14)', border: 'rgba(176,42,91,0.4)', text: '#f472b6' },
+  custom: { label: 'Other', color: '#57606A', bg: 'rgba(87,96,106,0.18)', border: 'rgba(87,96,106,0.45)', text: '#cbd5e1' },
   rest:  { label: 'Rest',  color: '#888780', bg: 'rgba(136,135,128,0.08)', border: 'rgba(136,135,128,0.2)', text: '#888780' },
 }
+
+// Types a routine can have ('rest' is a day without one)
+export const ROUTINE_TYPES = Object.keys(TYPE_CONFIG).filter(t => t !== 'rest')
+export const typeConfig = (type) => TYPE_CONFIG[type] || TYPE_CONFIG.custom
 
 export const DEFAULT_OVERLOAD = {
   enabled: false,
