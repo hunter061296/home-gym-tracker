@@ -1,7 +1,11 @@
 import { useState, useRef } from 'react'
-import { loadDeloadDate, saveDeloadDate, loadTimerSettings, saveTimerSettings, loadBodyweight, saveBodyweight, exportAllData, importAllData } from '../services/storage'
+import { loadTimerSettings, saveTimerSettings, loadBodyweight, saveBodyweight, exportAllData, importAllData } from '../services/storage'
 import { playBeep, initAudioContext } from '../services/timerAudio'
 import MiniChart from './MiniChart'
+import { DeloadCard } from './Deload'
+import { GymList } from './Gyms'
+import { DELOAD_STYLES } from '../utils/deload'
+import { Choice, FieldLabel } from './ui'
 
 const OVERLOAD_LADDER = [
   { n: 1, title: 'Add reps',        body: 'Hit the top of your rep range (e.g. 12 reps) for all sets before moving up.' },
@@ -15,8 +19,7 @@ const OVERLOAD_LADDER = [
 
 const CAT_LABELS = { compound: 'Compound', isolation: 'Isolation', rehab: 'Rehab / Band', core: 'Core' }
 
-export default function SettingsTab({ onResetProgram, history, aclMode, onAclModeChange, plateIncrements = [], onPlateIncrementsChange, onToast }) {
-  const [deloadDate, setDeloadDate] = useState(loadDeloadDate)
+export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym, deload, deloadSettings, onDeloadSettings, onPlanDeload, onEndDeload, onResetProgram, aclMode, onAclModeChange, plateIncrements = [], onPlateIncrementsChange, onToast }) {
   const [confirmReset, setConfirmReset] = useState(false)
   const [timerSettings, setTimerSettings] = useState(loadTimerSettings)
   const [notifStatus, setNotifStatus] = useState('')
@@ -167,21 +170,13 @@ export default function SettingsTab({ onResetProgram, history, aclMode, onAclMod
     }
   }
 
-  const weeksSinceDeload = deloadDate
-    ? Math.floor((Date.now() - new Date(deloadDate).getTime()) / (7 * 86400000))
-    : null
-
-  const deloadWarning = weeksSinceDeload === null || weeksSinceDeload >= 6
-
-  const logDeload = () => {
-    const today = new Date().toISOString().split('T')[0]
-    saveDeloadDate(today)
-    setDeloadDate(today)
-  }
-
   return (
     <div style={{ padding: '24px 16px', maxWidth: 480, margin: '0 auto' }}>
       <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 20 }}>Settings</h1>
+
+      <Section title="My gyms">
+        <GymList gyms={gyms} activeId={activeGymId} onSave={onSaveGym} onDelete={onDeleteGym} />
+      </Section>
 
       {/* ACL Mode */}
       <Section title="ACL Mode">
@@ -238,25 +233,21 @@ export default function SettingsTab({ onResetProgram, history, aclMode, onAclMod
       </Section>
 
       {/* Deload */}
-      <Section title="Deload Tracker">
-        {deloadWarning && (
-          <div style={{ background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.3)', borderRadius: 10, padding: '10px 14px', marginBottom: 12 }}>
-            <p style={{ color: '#f87171', fontSize: 13, margin: 0 }}>
-              ⚠️ {weeksSinceDeload === null ? 'No deload logged yet.' : `${weeksSinceDeload} weeks since last deload.`} Consider scheduling one.
-            </p>
+      <Section title="Deload week">
+        <DeloadCard always status={deload} onPlan={onPlanDeload} onEnd={onEndDeload} />
+        <Toggle label="Remind me when one is due" checked={deloadSettings.remind} onChange={v => onDeloadSettings({ ...deloadSettings, remind: v })} />
+        {deloadSettings.remind && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0' }}>
+            <span style={{ color: '#F0EEE8', fontSize: 14 }}>After training weeks in a row</span>
+            <select aria-label="Weeks between deloads" value={deloadSettings.everyWeeks} onChange={e => onDeloadSettings({ ...deloadSettings, everyWeeks: Number(e.target.value) })} style={{ padding: '8px 12px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14 }}>
+              {[4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n} weeks</option>)}
+            </select>
           </div>
         )}
-        <p style={{ color: '#888780', fontSize: 13, marginBottom: 12 }}>
-          {deloadDate
-            ? `Last deload: ${new Date(deloadDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} (${weeksSinceDeload}w ago)`
-            : 'No deload logged.'}
-        </p>
-        <button
-          onClick={logDeload}
-          style={{ padding: '10px 20px', borderRadius: 10, background: '#0F6E56', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}
-        >
-          Log Deload Week
-        </button>
+        <FieldLabel>Usual style</FieldLabel>
+        {Object.entries(DELOAD_STYLES).map(([id, st]) => (
+          <Choice key={id} active={deloadSettings.style === id} title={st.label} detail={st.detail} onClick={() => onDeloadSettings({ ...deloadSettings, style: id })} />
+        ))}
       </Section>
 
       {/* Progressive overload ladder */}

@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
-import { loadBodyweight, loadDeloadDate, saveDeloadDate, loadDeloadAcknowledged, saveDeloadAcknowledged } from '../services/storage'
+import { loadBodyweight, loadDeloadAcknowledged, saveDeloadAcknowledged } from '../services/storage'
 import MiniChart from './MiniChart'
-import { checkDeloadDue, doneCount } from '../utils/sets'
+import { doneCount } from '../utils/sets'
+import { toDay } from '../utils/deload'
+import { DeloadCard } from './Deload'
+import { GymPicker } from './Gyms'
 
 function greeting() {
   const h = new Date().getHours()
@@ -19,7 +22,7 @@ const REST_TIPS = [
   'Hit your protein target today — recovery happens at the table.',
 ]
 
-export default function HomeScreen({ activeSession, onResume, onDiscard, onStartWorkout, onLogWorkout, history, program }) {
+export default function HomeScreen({ activeSession, onResume, onDiscard, onStartWorkout, onLogWorkout, history, program, gym, gyms, onPickGym, onEditGyms, todaysPlan, deload, onPlanDeload, onEndDeload }) {
   const [confirmLog, setConfirmLog] = useState(null) // routineId | null
   const [showLogPicker, setShowLogPicker] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
@@ -32,7 +35,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
   const type = routine?.type || 'rest'
   const cfg = { ...TYPE_CONFIG[type] }
   if (routine) cfg.label = routine.name
-  const exercises = routine?.exercises || []
+  const exercises = routine ? todaysPlan(routine) : []
   const totalSets = exercises.reduce((a, e) => a + e.sets, 0)
   const streak = calcStreak(history)
   const lastW = history[0]
@@ -42,26 +45,10 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
   const bwPrev = bodyweight[bodyweight.length - 2]
   const bwDelta = bwCurrent && bwPrev ? bwCurrent.weight - bwPrev.weight : null
 
-  // Deload banner state
-  const [deloadInfo, setDeloadInfo] = useState({ due: false, weeksSinceDeload: 0, message: '' })
-  const [deloadDismissed, setDeloadDismissed] = useState(false)
-  useEffect(() => {
-    const ack = loadDeloadAcknowledged()
-    if (ack) {
-      const ackDate = new Date(ack + 'T12:00:00')
-      const twoWeeks = 14 * 86400000
-      if (Date.now() - ackDate < twoWeeks) {
-        setDeloadDismissed(true)
-        return
-      }
-    }
-    setDeloadInfo(checkDeloadDue(history, loadDeloadDate()))
-  }, [history])
-
-  const handleDeloadDismiss = () => {
-    setDeloadDismissed(true)
-    saveDeloadAcknowledged(new Date().toISOString().slice(0, 10))
-  }
+  // "Ask next week" hides the suggestion for 7 days
+  const [snoozedOn, setSnoozedOn] = useState(loadDeloadAcknowledged)
+  const snoozed = snoozedOn && Date.now() - new Date(snoozedOn + 'T00:00:00') < 7 * 86400000
+  const snoozeDeload = () => { saveDeloadAcknowledged(toDay()); setSnoozedOn(toDay()) }
 
   const handleLog = (t) => {
     onLogWorkout(t)
@@ -71,30 +58,18 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
   return (
     <div style={{ padding: '24px 16px 16px', maxWidth: 480, margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: 16 }}>
         <p style={{ color: '#888780', fontSize: 14, marginBottom: 2 }}>
           {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
         <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 2 }}>{greeting()}</h1>
-        <p style={{ color: '#555452', fontSize: 13 }}>15kg dumbbells · bench · bands</p>
       </div>
 
-      {/* Deload banner */}
-        {deloadInfo.due && !deloadDismissed && (
-          <div style={{ padding: '12px 16px', borderRadius: 12, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', marginBottom: 16, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-            <span style={{ fontSize: 20, flexShrink: 0, lineHeight: 1 }}>🔄</span>
-            <div style={{ flex: 1 }}>
-              <p style={{ color: '#fbbf24', fontSize: 13, fontWeight: 700, margin: '0 0 4px' }}>Deload Suggested</p>
-              <p style={{ color: '#F0EEE8', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>{deloadInfo.message}</p>
-              <button
-                onClick={handleDeloadDismiss}
-                style={{ background: 'rgba(245,158,11,0.2)', color: '#fbbf24', fontSize: 12, fontWeight: 600, padding: '6px 14px', borderRadius: 8, border: '1px solid rgba(245,158,11,0.3)', cursor: 'pointer', minHeight: 32 }}
-              >
-                Dismiss for 2 weeks
-              </button>
-            </div>
-          </div>
-        )}
+      <GymPicker gyms={gyms} activeId={gym.id} onPick={onPickGym} onEdit={onEditGyms} />
+
+      {!(deload.phase === 'due' && snoozed) && (
+        <DeloadCard status={deload} onPlan={onPlanDeload} onEnd={onEndDeload} onSnooze={snoozeDeload} />
+      )}
 
       {/* Workout in progress */}
       {activeSession && (
@@ -303,7 +278,11 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
             {exercises.map((ex, i) => (
               <div key={ex.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#1C1C1A', borderRadius: 10, padding: '10px 14px', border: '1px solid #2A2A28' }}>
                 <span style={{ color: '#555452', fontSize: 13, width: 18 }}>{i + 1}</span>
-                <p style={{ flex: 1, color: '#F0EEE8', fontSize: 14, fontWeight: 500, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ex.name}</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 500, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ex.name}</p>
+                  {ex.swappedFrom && <p style={{ color: '#34d399', fontSize: 12, margin: '2px 0 0' }}>Instead of {ex.swappedFrom}</p>}
+                  {ex.unavailable && <p style={{ color: '#fbbf24', fontSize: 12, margin: '2px 0 0' }}>No match at {gym.name}</p>}
+                </div>
                 <span style={{ color: '#888780', fontSize: 12, flexShrink: 0 }}>{ex.sets}×{ex.reps}</span>
               </div>
             ))}

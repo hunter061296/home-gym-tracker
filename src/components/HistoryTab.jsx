@@ -78,7 +78,7 @@ export default function HistoryTab({ history, onClear }) {
                     </span>
                   </div>
                   <p style={{ color: '#888780', fontSize: 12, margin: 0 }}>
-                    {fmtDate(session.date)} · {session.duration}min · {totalSets} sets
+                    {fmtDate(session.date)} · {session.duration}min · {totalSets} sets{session.gymName ? ` · ${session.gymName}` : ''}{session.deload ? ' · Deload' : ''}
                   </p>
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#888780" strokeWidth="2.5" strokeLinecap="round" style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }}>

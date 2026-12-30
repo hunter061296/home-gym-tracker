@@ -51,6 +51,7 @@ export function volume(state) {
 export function exerciseSeries(history, exercise) {
   const points = []
   for (const session of history || []) {
+    if (session.deload) continue // lighter on purpose, would look like a dip
     const st = findExerciseState(session, exercise)
     if (!st) continue
     const bs = bestSet(st)
@@ -84,7 +85,7 @@ export function exercisesInHistory(history) {
 // existing best — the first time you log weights just sets the baseline).
 export function detectPRs(history, sessionId) {
   const current = (history || []).find(s => s.id === sessionId)
-  if (!current) return []
+  if (!current || current.deload) return []
   const prior = (history || []).filter(s => s.id !== sessionId)
   const prs = []
   for (const st of current.exerciseStates || []) {

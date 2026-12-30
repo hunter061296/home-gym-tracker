@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { DAY_NAMES, TYPE_CONFIG, DEFAULT_OVERLOAD } from '../data/defaultProgram'
+import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
 import EditExerciseModal from './EditExerciseModal'
 import ExerciseSearchModal from './ExerciseSearchModal'
 import ExerciseModal from './ExerciseModal'
+import { toProgramExercise } from '../utils/gymPlan'
 
-export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, aclMode }) {
+export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, aclMode, gym }) {
   const routineIds = Object.keys(program.routines || {})
   const [activeRoutineId, setActiveRoutineId] = useState(routineIds[0] || null)
   const [scheduleOpen, setScheduleOpen] = useState(false)
@@ -64,18 +65,7 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
   }
 
   const addFromSearch = (libEx) => {
-    const newEx = {
-      id: `custom-${Date.now()}`,
-      name: cap(libEx.name),
-      sets: 3, reps: '10–12',
-      tip: `Target: ${(libEx.primaryMuscles || []).join(', ')}`,
-      notes: '',
-      target: (libEx.primaryMuscles || [])[0] || '',
-      secondaryMuscles: libEx.secondaryMuscles || [],
-      instructions: libEx.instructions || [],
-      yImages: libEx.images || [],
-      progressiveOverload: { ...DEFAULT_OVERLOAD },
-    }
+    const newEx = toProgramExercise(libEx)
     updateExercises([...exercises, newEx])
     setShowSearch(false)
     onAddToast(`Added "${newEx.name}" to ${routine?.name}`)
@@ -354,7 +344,8 @@ export default function ExerciseEditor({ program, onUpdateProgram, onAddToast, a
       {editTarget && <EditExerciseModal exercise={editTarget} onSave={saveEdit} onClose={() => setEditTarget(null)} />}
       {showSearch && (
         <ExerciseSearchModal
-          targetDay={routine?.type || 'upper'}
+          sub={`To ${routine?.name}`}
+          gym={gym}
           onAdd={addFromSearch}
           onClose={() => setShowSearch(false)}
           aclMode={aclMode}
@@ -541,4 +532,3 @@ const inputStyle = {
   marginBottom: 16, boxSizing: 'border-box',
 }
 
-function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : '' }
