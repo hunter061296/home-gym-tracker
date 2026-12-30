@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { DEFAULT_OVERLOAD } from '../data/defaultProgram'
+import { repsToProgress } from '../utils/sets'
 
 export default function EditExerciseModal({ exercise, onSave, onClose }) {
   const [sets, setSets] = useState(String(exercise.sets))
@@ -240,8 +241,8 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
               {poStrategy !== 'manual' && (
                 <p style={{ color: '#555452', fontSize: 12, margin: '0 0 6px', lineHeight: 1.4 }}>
                   {poStrategy === 'weight_first'
-                    ? `Add ${poWeightIncrement || '2.5'}kg each week. Stalled? Switches to adding reps within range.`
-                    : `Add ${poRepIncrement || '1'} rep within ${poRepRangeMin || '6'}–${poRepRangeMax || '12'} range. Hit the ceiling? Increase weight.`
+                    ? `Adds ${poWeightIncrement || '2.5'}kg once every set reaches ${repsToProgress({ reps, progressiveOverload: { type: 'weight_first' } })} reps. Otherwise the weight stays the same.`
+                    : `Adds ${poRepIncrement || '1'} rep at a time. Once every set reaches ${poRepRangeMax || '12'}, the weight goes up and reps drop to ${poRepRangeMin || '6'}.`
                   }
                 </p>
               )}

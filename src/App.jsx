@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
-import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate } from './services/storage'
-import { getLastPerformance, computeOverload, getOverloadTarget, getProgressionPrompt, checkDeloadDue } from './utils/sets'
+import { loadProgram, saveProgram, loadHistory, saveHistory, resetToDefault, loadAclMode, saveAclMode, loadPlateIncrements, savePlateIncrements, loadDeloadDate, loadActiveSession, saveActiveSession } from './services/storage'
+import { getLastPerformance, getOverloadTarget, checkDeloadDue } from './utils/sets'
 // SCHEDULE removed — schedule now lives in program.schedule
 import HomeScreen from './components/HomeScreen'
 import WorkoutSession from './components/WorkoutSession'
@@ -13,7 +13,7 @@ import { ToastContainer } from './components/Toast'
 export default function App() {
   const [tab, setTab] = useState('home')
   const [view, setView] = useState('tabs') // 'tabs' | 'workout' | 'complete'
-  const [session, setSession] = useState(null)
+  const [session, setSession] = useState(loadActiveSession) // workout in progress, if any
   const [completedSession, setCompletedSession] = useState(null)
   const [history, setHistory] = useState(loadHistory)
   const [program, setProgram] = useState(loadProgram)
@@ -65,60 +65,25 @@ export default function App() {
     saveProgram(p)
   }
 
+  const updateSession = (s) => {
+    const next = s && { ...s, lastActivityAt: Date.now() }
+    setSession(next)
+    saveActiveSession(next)
+  }
+
   const startWorkout = (routineId) => {
     const routine = program.routines[routineId]
     if (!routine) return
 
-    // Apply progressive overload to exercises that have it enabled
-    let programChanged = false
-    const updatedProgram = { ...program, routines: { ...program.routines } }
-
     const exerciseStates = routine.exercises.map(e => {
-      const lastPerf = getLastPerformance(history, e.id)
-
-      // 1. Check if we should bump the week counter
-      const overload = computeOverload(e, lastPerf, history)
-      if (overload) {
-        const updatedEx = {
-          ...e,
-          progressiveOverload: {
-            ...e.progressiveOverload,
-            lastIncreasedWeek: overload.lastIncreasedWeek,
-            stallCount: overload.stallCount ?? e.progressiveOverload?.stallCount ?? 0,
-          },
-        }
-        const r = updatedProgram.routines[routineId]
-        const exIdx = r.exercises.findIndex(x => x.id === e.id)
-        if (exIdx !== -1) {
-          const newExercises = [...r.exercises]
-          newExercises[exIdx] = updatedEx
-          updatedProgram.routines[routineId] = { ...r, exercises: newExercises }
-          programChanged = true
-        }
-      }
-
-      // 2. Compute progression prompt for this exercise
-      const prompt = getProgressionPrompt(e, history)
-
-      // 3. Always pre-fill with per-set overload targets
-      const targets = getOverloadTarget(e, lastPerf)
-
-      const sets = Array.from({ length: e.sets }, (_, i) => {
-        const t = targets?.[i]
-        return {
-          weight: t?.weight ?? '',
-          reps: t?.reps ?? '',
-          done: false,
-        }
-      })
-
-      return { id: e.id, name: e.name, sets, progressionPrompt: prompt }
+      const targets = getOverloadTarget(e, getLastPerformance(history, e))
+      const sets = Array.from({ length: e.sets }, (_, i) => ({
+        weight: targets?.[i]?.weight ?? '',
+        reps: targets?.[i]?.reps ?? '',
+        done: false,
+      }))
+      return { id: e.id, name: e.name, sets }
     })
-
-    if (programChanged) {
-      setProgram(updatedProgram)
-      saveProgram(updatedProgram)
-    }
 
     const newSession = {
       routineId,
@@ -126,22 +91,28 @@ export default function App() {
       type: routine.type,
       startTime: Date.now(),
       date: new Date().toLocaleDateString('en-CA'),
+      // Snapshot, so editing the program can't disturb a workout in progress
+      exercises: routine.exercises,
       exerciseStates,
     }
-    setSession(newSession)
+    updateSession(newSession)
     setView('workout')
   }
 
-  const finishWorkout = (sess) => {
+  const finishWorkout = ({ exercises, lastActivityAt, ...sess }) => {
+    // Finished long after the last set (e.g. resumed next day): don't count the gap
+    const now = Date.now()
+    const end = now - lastActivityAt > 30 * 60000 ? lastActivityAt : now
     const record = {
       ...sess,
-      id: Date.now(),
-      completedAt: Date.now(),
-      duration: Math.max(1, Math.round((Date.now() - sess.startTime) / 60000)),
+      id: now,
+      completedAt: end,
+      duration: Math.max(1, Math.round((end - sess.startTime) / 60000)),
     }
     const newHistory = [record, ...history]
     setHistory(newHistory)
     saveHistory(newHistory)
+    updateSession(null)
 
     // Check if deload is due
     const deload = checkDeloadDue(newHistory, loadDeloadDate())
@@ -150,13 +121,13 @@ export default function App() {
       setTimeout(() => pushToast('Consider a deload week — you\'ve earned it 💪'), 500)
     }
 
-    setCompletedSession(record)
+    setCompletedSession({ ...record, exercises })
     setView('complete')
   }
 
-  const exitWorkout = () => {
+  const discardWorkout = () => {
+    updateSession(null)
     setView('tabs')
-    setSession(null)
   }
 
   const logWorkout = (routineId) => {
@@ -164,33 +135,8 @@ export default function App() {
     if (!routine) return
     const now = Date.now()
 
-    // Apply progressive overload (same logic as startWorkout)
-    let programChanged = false
-    const updatedProgram = { ...program, routines: { ...program.routines } }
-
     const exerciseStates = routine.exercises.map(e => {
-      const last = getLastPerformance(history, e.id)
-      const overload = computeOverload(e, last)
-
-      if (overload) {
-        const updatedEx = {
-          ...e,
-          progressiveOverload: {
-            ...e.progressiveOverload,
-            lastIncreasedWeek: overload.lastIncreasedWeek,
-            stallCount: overload.stallCount ?? e.progressiveOverload?.stallCount ?? 0,
-          },
-        }
-        const r = updatedProgram.routines[routineId]
-        const exIdx = r.exercises.findIndex(x => x.id === e.id)
-        if (exIdx !== -1) {
-          const newExercises = [...r.exercises]
-          newExercises[exIdx] = updatedEx
-          updatedProgram.routines[routineId] = { ...r, exercises: newExercises }
-          programChanged = true
-        }
-      }
-
+      const last = getLastPerformance(history, e)
       return {
         id: e.id,
         name: e.name,
@@ -201,11 +147,6 @@ export default function App() {
         })),
       }
     })
-
-    if (programChanged) {
-      setProgram(updatedProgram)
-      saveProgram(updatedProgram)
-    }
 
     const record = {
       id: now,
@@ -227,7 +168,6 @@ export default function App() {
 
   const doneComplete = () => {
     setView('tabs')
-    setSession(null)
     setCompletedSession(null)
     setTab('home')
   }
@@ -239,19 +179,20 @@ export default function App() {
         <ToastContainer toasts={toasts} />
         <WorkoutSession
           session={session}
-          program={program}
           history={history}
           plateIncrements={plateIncrements}
-          onUpdate={setSession}
+          aclMode={aclMode}
+          onUpdate={updateSession}
           onComplete={finishWorkout}
-          onExit={exitWorkout}
+          onLeave={() => setView('tabs')}
+          onDiscard={discardWorkout}
         />
       </>
     )
   }
 
   if (view === 'complete' && completedSession) {
-    return <CompletionScreen session={completedSession} program={program} history={history} onDone={doneComplete} />
+    return <CompletionScreen session={completedSession} history={history} onDone={doneComplete} />
   }
 
   const todayRoutineId = program.schedule[new Date().getDay()]
@@ -261,7 +202,7 @@ export default function App() {
       <ToastContainer toasts={toasts} />
 
       <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 64 }}>
-        {tab === 'home' && <HomeScreen onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} />}
+        {tab === 'home' && <HomeScreen activeSession={session} onResume={() => setView('workout')} onDiscard={discardWorkout} onStartWorkout={startWorkout} onLogWorkout={logWorkout} history={history} program={program} />}
         {tab === 'history' && <HistoryTab history={history} onClear={() => { saveHistory([]); setHistory([]) }} />}
         {tab === 'program' && <ExerciseEditor program={program} onUpdateProgram={updateProgram} onAddToast={pushToast} aclMode={aclMode} />}
         {tab === 'settings' && <SettingsTab onResetProgram={() => { updateProgram(resetToDefault()); pushToast('Program reset to defaults') }} history={history} aclMode={aclMode} onAclModeChange={updateAclMode} plateIncrements={plateIncrements} onPlateIncrementsChange={updatePlateIncrements} onToast={pushToast} />}
@@ -271,7 +212,7 @@ export default function App() {
       <nav style={{ position: 'fixed', bottom: 0, left: 0, right: 0, height: 64, background: '#1C1C1A', borderTop: '1px solid #2A2A28', display: 'flex', zIndex: 50 }}>
         <NavBtn active={tab === 'home'} onClick={() => setTab('home')} label="Home" icon={<HomeIcon />} />
         <NavBtn active={tab === 'history'} onClick={() => setTab('history')} label="History" icon={<HistoryIcon />} />
-        <WorkoutNavBtn todayRoutineId={todayRoutineId} onStart={() => startWorkout(todayRoutineId)} active={false} />
+        <WorkoutNavBtn todayRoutineId={todayRoutineId} onStart={() => (session ? setView('workout') : startWorkout(todayRoutineId))} resuming={!!session} />
         <NavBtn active={tab === 'program'} onClick={() => setTab('program')} label="Program" icon={<ProgramIcon />} />
         <NavBtn active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" icon={<SettingsIcon />} />
       </nav>
@@ -291,8 +232,8 @@ function NavBtn({ active, onClick, label, icon }) {
   )
 }
 
-function WorkoutNavBtn({ todayRoutineId, onStart, active }) {
-  const isRestDay = todayRoutineId === 'rest'
+function WorkoutNavBtn({ todayRoutineId, onStart, resuming }) {
+  const isRestDay = todayRoutineId === 'rest' && !resuming
   return (
     <button
       onClick={isRestDay ? undefined : onStart}
@@ -304,7 +245,7 @@ function WorkoutNavBtn({ todayRoutineId, onStart, active }) {
         </svg>
       </div>
       <span style={{ fontSize: 10, fontWeight: 500, color: isRestDay ? '#555452' : '#0F6E56', marginTop: -2 }}>
-        {isRestDay ? 'Rest' : 'Workout'}
+        {resuming ? 'Resume' : isRestDay ? 'Rest' : 'Workout'}
       </span>
     </button>
   )

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { DAY_NAMES, TYPE_CONFIG } from '../data/defaultProgram'
 import { loadBodyweight, loadDeloadDate, saveDeloadDate, loadDeloadAcknowledged, saveDeloadAcknowledged } from '../services/storage'
 import MiniChart from './MiniChart'
-import { checkDeloadDue } from '../utils/sets'
+import { checkDeloadDue, doneCount } from '../utils/sets'
 
 function greeting() {
   const h = new Date().getHours()
@@ -19,9 +19,10 @@ const REST_TIPS = [
   'Hit your protein target today — recovery happens at the table.',
 ]
 
-export default function HomeScreen({ onStartWorkout, onLogWorkout, history, program }) {
+export default function HomeScreen({ activeSession, onResume, onDiscard, onStartWorkout, onLogWorkout, history, program }) {
   const [confirmLog, setConfirmLog] = useState(null) // routineId | null
   const [showLogPicker, setShowLogPicker] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [showBwLog, setShowBwLog] = useState(false)
   const now = new Date()
   const dow = now.getDay()
@@ -75,7 +76,7 @@ export default function HomeScreen({ onStartWorkout, onLogWorkout, history, prog
           {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
         <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 2 }}>{greeting()}</h1>
-        <p style={{ color: '#555452', fontSize: 13 }}>15kg dumbbells · bench · bands · ACL-safe</p>
+        <p style={{ color: '#555452', fontSize: 13 }}>15kg dumbbells · bench · bands</p>
       </div>
 
       {/* Deload banner */}
@@ -95,7 +96,30 @@ export default function HomeScreen({ onStartWorkout, onLogWorkout, history, prog
           </div>
         )}
 
-        {/* Today's card */}
+      {/* Workout in progress */}
+      {activeSession && (
+        <div style={{ borderRadius: 14, border: '1px solid #0F6E56', background: 'rgba(15,110,86,0.15)', padding: 20, marginBottom: 20 }}>
+          <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>In progress</p>
+          <h2 style={{ color: '#34d399', fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{activeSession.routineName}</h2>
+          <p style={{ color: '#888780', fontSize: 13, marginBottom: 16 }}>
+            Started {fmtDate(activeSession.date).toLowerCase()} · sets done: {activeSession.exerciseStates.reduce((n, s) => n + doneCount(s), 0)}
+          </p>
+          <button onClick={onResume} style={{ width: '100%', padding: '16px 0', borderRadius: 12, background: '#0F6E56', color: '#fff', fontSize: 17, fontWeight: 700, border: 'none', cursor: 'pointer', minHeight: 44, marginBottom: 8 }}>
+            Resume workout
+          </button>
+          {confirmDiscard ? (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setConfirmDiscard(false)} style={{ flex: 1, borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Keep it</button>
+              <button onClick={() => { setConfirmDiscard(false); onDiscard() }} style={{ flex: 1, borderRadius: 10, background: '#DC2626', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Yes, discard</button>
+            </div>
+          ) : (
+            <button onClick={() => setConfirmDiscard(true)} style={{ width: '100%', background: 'none', color: '#888780', fontSize: 13, border: 'none', cursor: 'pointer', minHeight: 44 }}>Discard</button>
+          )}
+        </div>
+      )}
+
+      {/* Today's card, hidden while a workout is in progress */}
+      {!activeSession && (
       <div style={{ borderRadius: 14, border: `1px solid ${cfg.border}`, background: cfg.bg, padding: 20, marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
           <div>
@@ -159,6 +183,7 @@ export default function HomeScreen({ onStartWorkout, onLogWorkout, history, prog
           </>
         )}
       </div>
+      )}
 
       {/* Weekly strip */}
       <div style={{ marginBottom: 24 }}>

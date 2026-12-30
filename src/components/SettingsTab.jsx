@@ -184,13 +184,13 @@ export default function SettingsTab({ onResetProgram, history, aclMode, onAclMod
       <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 20 }}>Settings</h1>
 
       {/* ACL Mode */}
-      <Section title="ACL Safe Mode">
+      <Section title="ACL Mode">
         <div style={{ background: aclMode ? 'rgba(217,119,6,0.12)' : '#1C1C1A', border: `1px solid ${aclMode ? 'rgba(217,119,6,0.35)' : '#2A2A28'}`, borderRadius: 12, padding: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: aclMode ? 8 : 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20 }}>🦵</span>
               <p style={{ color: aclMode ? '#fbbf24' : '#888780', fontSize: 15, fontWeight: 700, margin: 0 }}>
-                ACL Safe Mode {aclMode ? 'On' : 'Off'}
+                ACL Mode {aclMode ? 'On' : 'Off'}
               </p>
             </div>
             <button
@@ -202,7 +202,7 @@ export default function SettingsTab({ onResetProgram, history, aclMode, onAclMod
           </div>
           {aclMode && (
             <p style={{ color: '#888780', fontSize: 13, lineHeight: 1.6, margin: 0 }}>
-              Deep squats, lunges, and jumps are blocked from lower-day routines. Disable to add any exercise freely.
+              Stops you adding squats, lunges and jumps, and flags other knee-heavy exercises. This is general guidance, not medical advice, so follow your physio.
             </p>
           )}
         </div>

@@ -1,24 +1,16 @@
 import { useState, useMemo } from 'react'
 import { filterExercises, MUSCLE_GROUPS, EQUIPMENT_GROUPS, YUHONAS_BASE } from '../services/localExercises'
-
-const ACL_FLAG_WORDS = ['squat', 'lunge', 'jump', 'lateral', 'split']
-const LOWER_MUSCLES = ['glutes', 'hamstrings', 'quadriceps', 'calves']
+import { kneeTag } from '../data/kneeSafety'
 
 export default function ExerciseSearchModal({ targetDay, onAdd, onClose, aclMode = true }) {
   const [query, setQuery] = useState('')
   const [activeMuscle, setActiveMuscle] = useState(null)
   const [activeEquip, setActiveEquip] = useState(null)
 
-  const showAclWarning = activeMuscle && LOWER_MUSCLES.includes(
-    MUSCLE_GROUPS.find(g => g.label === activeMuscle)?.muscles[0]
-  )
-
   const results = useMemo(() =>
     filterExercises({ query, muscleGroup: activeMuscle, equipment: activeEquip }, 40),
     [query, activeMuscle, activeEquip]
   )
-
-  const isAclUnsafe = (name) => ACL_FLAG_WORDS.some(w => name.toLowerCase().includes(w))
 
   const toggleMuscle = (label) => {
     setQuery('')
@@ -85,22 +77,22 @@ export default function ExerciseSearchModal({ targetDay, onAdd, onClose, aclMode
           </div>
 
           {/* Equipment pills */}
-          <div style={{ display: 'flex', gap: 6, paddingBottom: 12 }}>
+          <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 12 }}>
             {EQUIPMENT_GROUPS.map(g => (
               <button
                 key={g.value}
                 onClick={() => toggleEquip(g.value)}
-                style={{ padding: '6px 12px', borderRadius: 20, border: `1px solid ${activeEquip === g.value ? '#185FA5' : '#2A2A28'}`, background: activeEquip === g.value ? '#185FA5' : '#0F0F0E', color: activeEquip === g.value ? '#fff' : '#888780', fontSize: 13, cursor: 'pointer', minHeight: 32 }}
+                style={{ flexShrink: 0, padding: '6px 12px', borderRadius: 20, border: `1px solid ${activeEquip === g.value ? '#185FA5' : '#2A2A28'}`, background: activeEquip === g.value ? '#185FA5' : '#0F0F0E', color: activeEquip === g.value ? '#fff' : '#888780', fontSize: 13, cursor: 'pointer', minHeight: 32 }}
               >
                 {g.label}
               </button>
             ))}
           </div>
 
-          {showAclWarning && aclMode && (
+          {aclMode && results.some(ex => kneeTag(ex) === 'avoid') && (
             <div style={{ background: 'rgba(217,119,6,0.12)', border: '1px solid rgba(217,119,6,0.35)', borderRadius: 10, padding: '10px 14px', marginBottom: 10 }}>
               <p style={{ color: '#fbbf24', fontSize: 13, margin: 0 }}>
-                ⚠️ ACL Safe Mode on — squats, lunges, jumps are blocked for lower-day routines.
+                ⚠️ ACL mode is on: squats, lunges and jumps can't be added. Turn it off in Settings.
               </p>
             </div>
           )}
@@ -117,7 +109,8 @@ export default function ExerciseSearchModal({ targetDay, onAdd, onClose, aclMode
           {results.length > 0 && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               {results.map(ex => {
-                const unsafe = isAclUnsafe(ex.name)
+                const knee = aclMode ? kneeTag(ex) : null
+                const blocked = knee === 'avoid'
                 const img0 = ex.images?.[0] ? YUHONAS_BASE + ex.images[0] : null
                 const img1 = ex.images?.[1] ? YUHONAS_BASE + ex.images[1] : null
                 return (
@@ -133,7 +126,7 @@ export default function ExerciseSearchModal({ targetDay, onAdd, onClose, aclMode
                           <span style={{ fontSize: 28 }}>🏋️</span>
                         </div>
                       )}
-                      {unsafe && (
+                      {knee && (
                         <div style={{ position: 'absolute', top: 6, right: 6, background: 'rgba(217,119,6,0.9)', borderRadius: 6, padding: '2px 6px', fontSize: 11, color: '#fff' }}>⚠️</div>
                       )}
                     </div>
@@ -144,10 +137,10 @@ export default function ExerciseSearchModal({ targetDay, onAdd, onClose, aclMode
                       </p>
                       <button
                         onClick={() => onAdd(ex)}
-                        disabled={aclMode && targetDay === 'lower' && unsafe}
-                        style={{ padding: '8px 0', borderRadius: 8, background: (aclMode && targetDay === 'lower' && unsafe) ? '#2A2A28' : '#0F6E56', color: (aclMode && targetDay === 'lower' && unsafe) ? '#555452' : '#fff', fontSize: 13, fontWeight: 600, border: 'none', cursor: (aclMode && targetDay === 'lower' && unsafe) ? 'not-allowed' : 'pointer', minHeight: 36 }}
+                        disabled={blocked}
+                        style={{ padding: '8px 0', borderRadius: 8, background: blocked ? '#2A2A28' : '#0F6E56', color: blocked ? '#555452' : '#fff', fontSize: 13, fontWeight: 600, border: 'none', cursor: blocked ? 'not-allowed' : 'pointer', minHeight: 36 }}
                       >
-                        {aclMode && targetDay === 'lower' && unsafe ? '⚠️ ACL risk' : `Add to ${targetDay === 'upper' ? 'Upper' : 'Lower'}`}
+                        {blocked ? '⚠️ High knee load' : `Add to ${targetDay === 'upper' ? 'Upper' : 'Lower'}`}
                       </button>
                     </div>
                   </div>

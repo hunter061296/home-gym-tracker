@@ -68,15 +68,35 @@ export function formatSetsSummary(state) {
   return state?.weight || ''
 }
 
+// Permanent identity of an exercise, shared by every routine that uses it.
+// Names can't be edited, while ids differ per routine slot and have been reused.
+export function exerciseKey(ex) {
+  const name = (ex?.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  return name || ex?.id || ''
+}
+
+// The logged state for an exercise within one session, or undefined.
+export function findExerciseState(session, exercise) {
+  const states = session?.exerciseStates || []
+  const key = exerciseKey(exercise)
+  const matches = states.filter(s => (s.name ? exerciseKey(s) === key : s.id === exercise.id))
+  return matches.find(s => s.id === exercise.id) || matches[0]
+}
+
 // Most recent logged performance of an exercise, scanning newest-first history.
+// Only completed sets count: unfinished ones are blanked but keep their position.
 // Returns { date, state, sets } or null.
-export function getLastPerformance(history, exerciseId) {
+export function getLastPerformance(history, exercise) {
   for (const session of history || []) {
-    const st = session.exerciseStates?.find(s => s.id === exerciseId)
+    const st = findExerciseState(session, exercise)
     if (!st) continue
     const sets = getSetEntries(st)
-    const hasData = sets.some(s => s.done || s.weight || s.reps) || st.weight
-    if (hasData) return { date: session.date, state: st, sets }
+    if (!sets.some(s => s.done) && !st.weight) continue
+    return {
+      date: session.date,
+      state: st,
+      sets: sets.map(s => (s.done ? s : { weight: '', reps: '', done: false })),
+    }
   }
   return null
 }
@@ -86,14 +106,6 @@ export function getLastPerformance(history, exerciseId) {
 // ────────────────────────────────────────────────────────────────────────────
 
 function roundToOne(v) { return Math.round(v * 10) / 10 }
-
-function hasWeight(sets) {
-  for (const s of sets || []) {
-    const w = parseFloat(s.weight)
-    if (!isNaN(w) && w > 0) return true
-  }
-  return false
-}
 
 // Parse a reps string like "8-12" → { min: 8, max: 12 }, "10" → { min: 10, max: 10 }, or null.
 function parseRepRange(reps) {
@@ -105,149 +117,109 @@ function parseRepRange(reps) {
   return null
 }
 
-// ── checkForStall ──────────────────────────────────────────────────────────
-// Scan history newest-first to detect consecutive sessions with the same
-// effective load (weight for weight_first, reps for reps_first).
-export function checkForStall(exercise, history) {
-  const po = exercise?.progressiveOverload
-  if (!po || !po.enabled) return { stalled: false, consecutiveSessions: 0, suggestion: '' }
+const STALL_SESSIONS = 3
 
-  const sessions = []
-  for (const session of history || []) {
-    const st = session.exerciseStates?.find(s => s.id === exercise.id)
-    if (!st) continue
-    const entries = getSetEntries(st)
-    const doneEntries = entries.filter(e => e.done && e.weight && e.weight !== '')
-    if (doneEntries.length === 0) continue
-    sessions.push(doneEntries)
-    if (sessions.length >= 10) break
-  }
+const setWeight = s => parseFloat(s?.weight) || 0
+const setReps = s => parseInt(s?.reps, 10) || 0
+const maxWeight = sets => Math.max(0, ...sets.map(setWeight))
 
-  if (sessions.length < 2) return { stalled: false, consecutiveSessions: sessions.length, suggestion: '' }
-
-  // Compute the "effective load" of each session.
-  const loads = sessions.map(sets => {
-    if (po.type === 'weight_first' || po.type === 'manual') {
-      const maxW = Math.max(...sets.map(s => parseFloat(s.weight) || 0))
-      return { weight: maxW }
-    }
-    // reps_first — max reps hit
-    const maxR = Math.max(...sets.map(s => parseInt(s.reps, 10) || 0))
-    return { reps: maxR }
-  })
-
-  // Count consecutive sessions (newest first) at the same load
-  const newest = loads[0]
+// How many sessions in a row (newest first) topped out at the same weight.
+function sessionsAtSameWeight(exercise, history) {
+  let weight = null
   let count = 0
-  for (const l of loads) {
-    if (po.type === 'weight_first' || po.type === 'manual') {
-      if (Math.abs((l.weight || 0) - (newest.weight || 0)) < 0.01) count++
-      else break
-    } else {
-      if ((l.reps || 0) === (newest.reps || 0)) count++
-      else break
-    }
+  for (const session of history || []) {
+    const st = findExerciseState(session, exercise)
+    if (!st) continue
+    const w = maxWeight(getSetEntries(st).filter(s => s.done))
+    if (!w) continue
+    if (weight === null) weight = w
+    if (Math.abs(w - weight) > 0.01) break
+    count++
   }
+  return count
+}
 
-  const stalled = count >= 2
-  let suggestion = ''
-  if (stalled) {
-    if (po.type === 'weight_first') {
-      const w = roundToOne(newest.weight || 0)
-      suggestion = `Stalled at ${w}kg for ${count} sessions. Try increasing reps or take a deload.`
-    } else if (po.type === 'reps_first') {
-      suggestion = `Stalled at ${newest.reps || 0} reps for ${count} sessions. Time to increase weight!`
-    } else {
-      const w = roundToOne(newest.weight || 0)
-      suggestion = `You've been at ${w}kg for ${count} sessions. Try pushing harder.`
-    }
-  }
+// Reps every set must reach before weight goes up. Weight-first uses the bottom of
+// the exercise's own range ("8–10" → 8); reps-first uses the top of its rep range.
+export function repsToProgress(exercise) {
+  const po = exercise.progressiveOverload || {}
+  if (po.type === 'reps_first') return po.repRangeMax || 12
+  return parseRepRange(exercise.reps)?.min || po.repRangeMin || 6
+}
 
-  return { stalled, consecutiveSessions: count, suggestion }
+// True only when every planned set was completed with weight and enough reps.
+function earnedIncrease(exercise, sets) {
+  const done = sets.filter(s => s.done && setWeight(s) > 0)
+  const goal = repsToProgress(exercise)
+  return done.length >= (exercise.sets || 1) && done.every(s => setReps(s) >= goal)
 }
 
 // ── getProgressionPrompt ───────────────────────────────────────────────────
 // Determine what progression advice to show the user for an exercise.
+// Types: none, increase_weight, increase_reps, hold, deload_suggested, stall_warning
 export function getProgressionPrompt(exercise, history) {
+  const none = { type: 'none', message: '' }
   const po = exercise?.progressiveOverload
-  if (!po || !po.enabled) return { type: 'none', message: '', suggestion: '' }
+  if (!po?.enabled) return none
 
-  const lastPerf = getLastPerformance(history, exercise.id)
-  if (!lastPerf) return { type: 'none', message: '', suggestion: '' }
+  const lastPerf = getLastPerformance(history, exercise)
+  const curW = lastPerf ? maxWeight(lastPerf.sets) : 0
+  if (!curW) return none
 
-  const stallInfo = checkForStall(exercise, history)
-  const lastSets = lastPerf.sets || []
+  const nextW = roundToOne(curW + (po.weightIncrement || 2.5))
+  const goal = repsToProgress(exercise)
+  const atWeight = sessionsAtSameWeight(exercise, history)
 
-  if (po.type === 'weight_first') {
-    const curW = Math.max(...lastSets.map(s => parseFloat(s.weight) || 0))
-    if (!curW || curW <= 0) return { type: 'none', message: '', suggestion: '' }
+  if (po.type === 'manual') {
+    return atWeight >= STALL_SESSIONS
+      ? { type: 'stall_warning', message: `${curW}kg for ${atWeight} sessions. Try adding weight or reps?` }
+      : none
+  }
 
-    if (stallInfo.stalled) {
-      const rMin = po.repRangeMin || 6
-      const rMax = po.repRangeMax || 12
-      const maxReps = Math.max(...lastSets.map(s => parseInt(s.reps, 10) || 0))
-      if (maxReps < rMax) {
-        const target = Math.min(maxReps + (po.repIncrement || 1), rMax)
-        return {
-          type: 'increase_reps',
-          message: `Stalled at ${curW}kg. Increase reps to ${target}`,
-          suggestion: `Add reps within ${rMin}–${rMax} range before increasing weight again`,
-        }
-      }
-      const nextW = roundToOne(curW + (po.weightIncrement || 2.5))
-      return {
-        type: 'deload_suggested',
-        message: `Stalled at ${curW}kg. Consider a deload week, then increase to ${nextW}kg`,
-        suggestion: 'Take 40–60% of working weight and focus on technique',
-      }
-    }
-
-    const nextW = roundToOne(curW + (po.weightIncrement || 2.5))
+  if (earnedIncrease(exercise, lastPerf.sets)) {
     return {
       type: 'increase_weight',
-      message: `Ready to increase to ${nextW}kg?`,
-      suggestion: `Next target: ${nextW}kg across all sets`,
+      message: po.type === 'reps_first'
+        ? `Every set hit ${goal} reps. Go up to ${nextW}kg and drop to ${po.repRangeMin || 6} reps`
+        : `Every set hit ${goal}+ reps. Go up to ${nextW}kg`,
     }
   }
 
   if (po.type === 'reps_first') {
-    const rMin = po.repRangeMin || 6
-    const rMax = po.repRangeMax || 12
-    const curW = Math.max(...lastSets.map(s => parseFloat(s.weight) || 0))
-    if (!curW || curW <= 0) return { type: 'none', message: '', suggestion: '' }
+    return { type: 'increase_reps', message: `Stay at ${curW}kg and add reps until every set reaches ${goal}` }
+  }
 
-    const maxReps = Math.max(...lastSets.map(s => parseInt(s.reps, 10) || 0))
-    if (maxReps >= rMax) {
-      const nextW = roundToOne(curW + (po.weightIncrement || 2.5))
-      return {
-        type: 'increase_weight',
-        message: `Hit ${maxReps} reps! Increase weight to ${nextW}kg, drop reps to ${rMin}`,
-        suggestion: `New target: ${nextW}kg × ${rMin}`,
-      }
-    }
-
-    const target = Math.min(maxReps + (po.repIncrement || 1), rMax)
+  if (atWeight >= STALL_SESSIONS) {
     return {
-      type: 'increase_reps',
-      message: `Add ${po.repIncrement || 1} rep to reach ${target}`,
-      suggestion: `Target reps within ${rMin}–${rMax}`,
+      type: 'deload_suggested',
+      message: `${curW}kg for ${atWeight} sessions without ${goal} reps on every set. Consider dropping about 10% and building back up`,
     }
   }
+  return { type: 'hold', message: `Stay at ${curW}kg until every set reaches ${goal} reps` }
+}
 
-  // manual strategy
-  const curW = Math.max(...lastSets.map(s => parseFloat(s.weight) || 0))
-  if (stallInfo.stalled) {
-    return {
-      type: 'stall_warning',
-      message: `Been at ${curW}kg for ${stallInfo.consecutiveSessions} sessions. Try increasing?`,
-      suggestion: 'Consider adding weight or reps next session',
-    }
-  }
-  return {
-    type: 'increase_weight',
-    message: 'Ready to push harder? Try increasing weight or reps',
-    suggestion: 'Manual progression — you decide the increment',
-  }
+// ── getOverloadTarget ──────────────────────────────────────────────────────
+// Per-set values for pre-filling a session, following the same rule as the prompt.
+// Returns [{ weight: string, reps: string }] or null.
+export function getOverloadTarget(exercise, lastPerf) {
+  const po = exercise?.progressiveOverload
+  if (!po?.enabled || po.type === 'manual' || !lastPerf) return null
+
+  const doneSets = lastPerf.sets.filter(s => s.done && setWeight(s) > 0)
+  if (!doneSets.length) return null
+
+  const increase = earnedIncrease(exercise, lastPerf.sets)
+  const step = increase ? (po.weightIncrement || 2.5) : 0
+
+  return Array.from({ length: exercise.sets || 1 }, (_, i) => {
+    const own = lastPerf.sets[i]
+    const prev = own?.done && setWeight(own) > 0 ? own : doneSets[doneSets.length - 1]
+    const weight = String(roundToOne(setWeight(prev) + step))
+    if (po.type !== 'reps_first') return { weight, reps: '' }
+    if (increase) return { weight, reps: String(po.repRangeMin || 6) }
+    const reps = setReps(prev)
+    return { weight, reps: reps ? String(Math.min(reps + (po.repIncrement || 1), repsToProgress(exercise))) : '' }
+  })
 }
 
 // ── checkDeloadDue ─────────────────────────────────────────────────────────
@@ -282,70 +254,4 @@ export function checkDeloadDue(history, lastDeloadDate) {
   }
 
   return { due: false, weeksSinceDeload, message: '' }
-}
-
-// ── computeOverload ────────────────────────────────────────────────────────
-// Apply progressive overload to an exercise. Returns { lastIncreasedWeek, stallCount }
-// if the week counter was bumped, or null if no change.
-// Accepts optional history param to update stallCount.
-export function computeOverload(exercise, lastPerf, history) {
-  const po = exercise?.progressiveOverload
-  if (!po || !po.enabled) return null
-  const currentWeek = getIsoWeek()
-  if (po.lastIncreasedWeek === currentWeek) {
-    if (history && po.type !== 'manual') {
-      const stall = checkForStall(exercise, history)
-      return { lastIncreasedWeek: po.lastIncreasedWeek, stallCount: stall.consecutiveSessions }
-    }
-    return null
-  }
-
-  if (po.type === 'weight_first' && (!lastPerf || !hasWeight(lastPerf.sets))) return null
-  if (po.type === 'reps_first' && !lastPerf) return null
-
-  let stallCount = 0
-  if (history && po.type !== 'manual') {
-    const stall = checkForStall(exercise, history)
-    stallCount = stall.consecutiveSessions
-  }
-
-  return { lastIncreasedWeek: currentWeek, stallCount }
-}
-
-// ── getOverloadTarget ──────────────────────────────────────────────────────
-// Compute the per-set target values for pre-filling session inputs.
-// Returns [{ weight: string, reps: string }] or null.
-export function getOverloadTarget(exercise, lastPerf) {
-  const po = exercise?.progressiveOverload
-  if (!po || !po.enabled) return null
-
-  const setCount = exercise.sets || 1
-  const result = Array.from({ length: setCount }, (_, i) => ({ weight: '', reps: '' }))
-
-  if (po.type === 'weight_first') {
-    if (!lastPerf) return null
-    for (let i = 0; i < setCount; i++) {
-      const prevSet = lastPerf.sets?.[i]
-      const prevW = prevSet ? parseFloat(prevSet.weight) : NaN
-      if (isNaN(prevW) || prevW <= 0) return null
-      result[i].weight = String(roundToOne(prevW + (po.weightIncrement || 2.5)))
-    }
-    return result
-  }
-
-  if (po.type === 'reps_first') {
-    if (!lastPerf) return null
-    const rMax = po.repRangeMax || 12
-    for (let i = 0; i < setCount; i++) {
-      const prevSet = lastPerf.sets?.[i]
-      const prevR = prevSet ? parseInt(prevSet.reps, 10) : NaN
-      if (isNaN(prevR) || prevR <= 0) return null
-      result[i].reps = String(Math.min(prevR + (po.repIncrement || 1), rMax))
-      result[i].weight = prevSet?.weight ?? ''
-    }
-    return result
-  }
-
-  // manual — no auto-fill
-  return null
 }

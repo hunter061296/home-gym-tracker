@@ -30,7 +30,7 @@ export const EQUIPMENT_GROUPS = [
   { label: 'Machine',     value: 'machine' },
   { label: 'Kettlebell',  value: 'kettlebell' },
   { label: 'Other',       value: 'other' },
-]
+].filter(g => ALL_EXERCISES.some(ex => ex.equipment === g.value)) // hide filters with nothing behind them
 
 function normalize(s) {
   return (s || '').toLowerCase().trim()
