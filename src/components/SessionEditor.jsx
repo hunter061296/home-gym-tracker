@@ -46,11 +46,11 @@ export default function SessionEditor({ session, onSave, onClose }) {
             </div>
             {sets?.map((s, j) => (
               <div key={j} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <span style={{ flex: 1, color: '#888780', fontSize: 13 }}>{s.warmup ? 'Warm-up' : `Set ${sets.slice(0, j + 1).filter(x => !x.warmup).length}`}</span>
+                <span style={{ flex: 1, color: '#A3A199', fontSize: 13 }}>{s.warmup ? 'Warm-up' : `Set ${sets.slice(0, j + 1).filter(x => !x.warmup).length}`}</span>
                 {fields.map(f => (
                   <label key={f.key} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <SetField field={f} set={s} label={`${st.name} set ${j + 1} ${f.label}`} onChange={patch => setSets(i, sets.map((x, k) => (k === j ? { ...x, ...patch, done: true } : x)))} />
-                    <span style={{ color: '#888780', fontSize: 12 }}>{f.label}</span>
+                    <span style={{ color: '#A3A199', fontSize: 12 }}>{f.label}</span>
                   </label>
                 ))}
                 <button aria-label={`Delete ${st.name} set ${j + 1}`} onClick={() => setSets(i, sets.filter((_, k) => k !== j))} disabled={sets.length === 1} style={{ ...link, opacity: sets.length === 1 ? 0.3 : 1 }}>×</button>
@@ -65,4 +65,4 @@ export default function SessionEditor({ session, onSave, onClose }) {
   )
 }
 
-const link = { background: 'none', border: 'none', color: '#888780', fontSize: 14, cursor: 'pointer', minHeight: 36, padding: '0 6px' }
+const link = { background: 'none', border: 'none', color: '#A3A199', fontSize: 14, cursor: 'pointer', minHeight: 36, padding: '0 6px' }

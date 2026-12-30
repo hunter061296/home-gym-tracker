@@ -16,7 +16,7 @@ export default function SwapSheet({ exercise, exercises, gym, aclMode, onPick, o
       {options.map(o => (
         <button key={o.id} onClick={() => onPick(o)} style={{ width: '100%', textAlign: 'left', padding: '12px 14px', marginBottom: 8, borderRadius: 12, background: '#0F0F0E', border: '1px solid #2A2A28', cursor: 'pointer' }}>
           <span style={{ display: 'block', color: '#F0EEE8', fontSize: 15, fontWeight: 600 }}>{o.name}</span>
-          <span style={{ display: 'block', color: '#888780', fontSize: 13, marginTop: 2, textTransform: 'capitalize' }}>{o.primaryMuscles[0]} · {o.equipment}</span>
+          <span style={{ display: 'block', color: '#A3A199', fontSize: 13, marginTop: 2, textTransform: 'capitalize' }}>{o.primaryMuscles[0]} · {o.equipment}</span>
         </button>
       ))}
       <Btn onClick={() => setBrowse(true)}>Browse all exercises</Btn>

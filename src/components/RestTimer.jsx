@@ -1,6 +1,10 @@
-// Renders either the full bottom sheet or the mini sticky bar depending on timerState.sheetOpen
+import { useEffect, useState } from 'react'
+import { Sheet } from './ui'
 
-const CIRCLE_R = 54
+// The rest countdown: a sheet, or a slim bar at the bottom of the screen when minimised.
+// It ticks by itself, so the workout behind it doesn't redraw several times a second.
+
+const CIRCLE_R = 74
 const CIRC = 2 * Math.PI * CIRCLE_R
 
 function fmtTime(seconds) {
@@ -15,7 +19,11 @@ function timerColor(remaining) {
 }
 
 export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onToggleSheet }) {
-  if (!timerState) return null
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick(n => n + 1), 250)
+    return () => clearInterval(id)
+  }, [])
 
   const remaining = Math.max(0, timerState.duration - (Date.now() - timerState.startTime) / 1000)
   const progress = timerState.duration > 0 ? remaining / timerState.duration : 0
@@ -25,19 +33,17 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
   // ── Mini bar (sheet minimised) ──────────────────────────────────────────────
   if (!timerState.sheetOpen) {
     return (
-      <div
-        onClick={() => onToggleSheet(true)}
-        style={{ background: '#1C1C1A', borderBottom: '1px solid #2A2A28', padding: '6px 16px 8px', cursor: 'pointer', userSelect: 'none' }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <span style={{ color: '#888780', fontSize: 12 }}>Rest</span>
-          <span style={{ color, fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-            {fmtTime(remaining)} remaining
-          </span>
-          <span style={{ color: '#0F6E56', fontSize: 12 }}>tap to open ↑</span>
+      <div className="sheet" style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 45, background: '#1C1C1A', borderTop: '1px solid #2A2A28', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div style={{ height: 3, background: '#2A2A28', overflow: 'hidden' }}>
+          <div style={{ height: '100%', background: color, transform: `scaleX(${progress})`, transformOrigin: 'left', transition: 'transform 0.25s linear, background-color 0.5s' }} />
         </div>
-        <div style={{ height: 2, background: '#2A2A28', borderRadius: 2, overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${progress * 100}%`, background: color, transition: 'width 0.25s linear, background-color 0.5s' }} />
+        <div style={{ display: 'flex', alignItems: 'center', maxWidth: 480, margin: '0 auto', padding: '4px 8px 4px 16px' }}>
+          <button onClick={() => onToggleSheet(true)} aria-label="Open rest timer" style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, minHeight: 48, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+            <span style={{ color: '#A3A199', fontSize: 14 }}>Rest</span>
+            <span style={{ color, fontSize: 20, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{fmtTime(remaining)}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A199" strokeWidth="2.5" strokeLinecap="round"><polyline points="18,15 12,9 6,15" /></svg>
+          </button>
+          <button onClick={onSkip} style={{ minHeight: 48, padding: '0 14px', background: 'none', border: 'none', color: '#f87171', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Skip</button>
         </div>
       </div>
     )
@@ -45,36 +51,15 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
 
   // ── Full bottom sheet ───────────────────────────────────────────────────────
   return (
-    <>
-      {/* Tap-outside to minimise */}
-      <div
-        onClick={() => onToggleSheet(false)}
-        style={{ position: 'fixed', inset: 0, zIndex: 55 }}
-      />
-      <div style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 60,
-        background: '#1C1C1A',
-        borderRadius: '20px 20px 0 0',
-        border: '1px solid #2A2A28',
-        borderBottom: 'none',
-        padding: '14px 20px 44px',
-        animation: 'slideUp 0.25s ease-out',
-        maxWidth: 480,
-        margin: '0 auto',
-      }}>
-        {/* Handle */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 14 }}>
-          <div style={{ width: 36, height: 4, borderRadius: 4, background: '#2A2A28' }} />
-        </div>
-
+    <Sheet label="Rest timer" dim={0.4} onClose={() => onToggleSheet(false)}>
         {timerState.finished ? (
           <div style={{ textAlign: 'center', padding: '24px 0 32px' }}>
-            <p style={{ color: '#22C55E', fontSize: 30, fontWeight: 700 }}>Time's up! 💪</p>
+            <p className="pop" style={{ color: '#22C55E', fontSize: 30, fontWeight: 700 }}>Time's up! 💪</p>
           </div>
         ) : (
           <>
-            <p style={{ color: '#888780', fontSize: 13, textAlign: 'center', margin: '0 0 2px' }}>Rest</p>
-            <p style={{ color: '#555452', fontSize: 13, textAlign: 'center', margin: '0 0 20px' }}>
+            <p style={{ color: '#A3A199', fontSize: 13, textAlign: 'center', margin: '0 0 2px' }}>Rest</p>
+            <p style={{ color: '#8A8880', fontSize: 13, textAlign: 'center', margin: '0 0 20px' }}>
               {timerState.exerciseName}, {timerState.setNumber ? `set ${timerState.setNumber} of ${timerState.totalSets}` : 'warm-up'}
             </p>
 
@@ -96,7 +81,7 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
                   style={{ transition: 'stroke-dashoffset 0.25s linear, stroke 0.5s' }}
                 />
               </svg>
-              <span style={{ color: '#F0EEE8', fontSize: 52, fontWeight: 700, fontVariantNumeric: 'tabular-nums', letterSpacing: '-1px', zIndex: 1 }}>
+              <span style={{ color: '#F0EEE8', fontSize: 44, fontWeight: 700, fontVariantNumeric: 'tabular-nums', letterSpacing: '-1px', zIndex: 1 }}>
                 {fmtTime(remaining)}
               </span>
             </div>
@@ -123,7 +108,7 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
                     padding: '6px 16px', borderRadius: 20, border: 'none', cursor: 'pointer',
                     minHeight: 36, fontSize: 13, fontWeight: 600,
                     background: Math.round(timerState.duration) === s ? '#0F6E56' : '#2A2A28',
-                    color: Math.round(timerState.duration) === s ? '#fff' : '#888780',
+                    color: Math.round(timerState.duration) === s ? '#fff' : '#A3A199',
                   }}
                 >
                   {s}s
@@ -132,8 +117,7 @@ export default function RestTimer({ timerState, onSkip, onAdjust, onPreset, onTo
             </div>
           </>
         )}
-      </div>
-    </>
+    </Sheet>
   )
 }
 

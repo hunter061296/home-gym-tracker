@@ -1,5 +1,5 @@
 // Lightweight inline SVG line chart — no charting dependency.
-export default function MiniChart({ values, color = '#0F6E56', height = 90 }) {
+export default function MiniChart({ values, color = '#34d399', height = 90 }) {
   const nums = (values || []).filter(v => typeof v === 'number' && !isNaN(v))
   if (nums.length < 2) return null
 

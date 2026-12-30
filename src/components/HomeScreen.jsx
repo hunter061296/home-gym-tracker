@@ -60,7 +60,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
     <div style={{ padding: '24px 16px 16px', maxWidth: 480, margin: '0 auto' }}>
       {/* Header */}
       <div style={{ marginBottom: 16 }}>
-        <p style={{ color: '#888780', fontSize: 14, marginBottom: 2 }}>
+        <p style={{ color: '#A3A199', fontSize: 14, marginBottom: 2 }}>
           {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
         <h1 style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 2 }}>{greeting()}</h1>
@@ -75,9 +75,9 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
       {/* Workout in progress */}
       {activeSession && (
         <div style={{ borderRadius: 14, border: '1px solid #0F6E56', background: 'rgba(15,110,86,0.15)', padding: 20, marginBottom: 20 }}>
-          <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>In progress</p>
+          <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>In progress</p>
           <h2 style={{ color: '#34d399', fontSize: 22, fontWeight: 700, marginBottom: 4 }}>{activeSession.routineName}</h2>
-          <p style={{ color: '#888780', fontSize: 13, marginBottom: 16 }}>
+          <p style={{ color: '#A3A199', fontSize: 13, marginBottom: 16 }}>
             Started {fmtDate(activeSession.date).toLowerCase()} · sets done: {activeSession.exerciseStates.reduce((n, s) => n + doneCount(s), 0)}
           </p>
           <button onClick={onResume} style={{ width: '100%', padding: '16px 0', borderRadius: 12, background: '#0F6E56', color: '#fff', fontSize: 17, fontWeight: 700, border: 'none', cursor: 'pointer', minHeight: 44, marginBottom: 8 }}>
@@ -89,7 +89,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
               <button onClick={() => { setConfirmDiscard(false); onDiscard() }} style={{ flex: 1, borderRadius: 10, background: '#DC2626', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Yes, discard</button>
             </div>
           ) : (
-            <button onClick={() => setConfirmDiscard(true)} style={{ width: '100%', background: 'none', color: '#888780', fontSize: 13, border: 'none', cursor: 'pointer', minHeight: 44 }}>Discard</button>
+            <button onClick={() => setConfirmDiscard(true)} style={{ width: '100%', background: 'none', color: '#A3A199', fontSize: 13, border: 'none', cursor: 'pointer', minHeight: 44 }}>Discard</button>
           )}
         </div>
       )}
@@ -99,12 +99,12 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
       <div style={{ borderRadius: 14, border: `1px solid ${cfg.border}`, background: cfg.bg, padding: 20, marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
           <div>
-            <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Today</p>
+            <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 4 }}>Today</p>
             <h2 style={{ color: cfg.text, fontSize: 22, fontWeight: 700 }}>{cfg.label}</h2>
           </div>
           {type !== 'rest' && (
             <div style={{ textAlign: 'right' }}>
-              <p style={{ color: '#888780', fontSize: 11, marginBottom: 2 }}>Exercises</p>
+              <p style={{ color: '#A3A199', fontSize: 11, marginBottom: 2 }}>Exercises</p>
               <p style={{ color: '#F0EEE8', fontSize: 22, fontWeight: 700 }}>{exercises.length}</p>
             </div>
           )}
@@ -112,7 +112,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
 
         {!isRest ? (
           <>
-            <p style={{ color: '#888780', fontSize: 13, marginBottom: 16 }}>
+            <p style={{ color: '#A3A199', fontSize: 13, marginBottom: 16 }}>
               {exercises.length} exercises · {totalSets} total sets
             </p>
             <button
@@ -123,22 +123,22 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
             </button>
             {confirmLog === routineId ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setConfirmLog(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 10, background: '#2A2A28', color: '#888780', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
+                <button onClick={() => setConfirmLog(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 10, background: '#2A2A28', color: '#A3A199', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
                 <button onClick={() => handleLog(routineId)} style={{ flex: 2, padding: '10px 0', borderRadius: 10, background: '#0F6E56', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Yes, log as done</button>
               </div>
             ) : (
-              <button onClick={() => setConfirmLog(routineId)} style={{ width: '100%', padding: '10px 0', borderRadius: 10, background: 'transparent', color: '#555452', fontSize: 13, border: '1px solid #2A2A28', cursor: 'pointer', minHeight: 36 }}>
+              <button onClick={() => setConfirmLog(routineId)} style={{ width: '100%', padding: '10px 0', borderRadius: 10, background: 'transparent', color: '#8A8880', fontSize: 13, border: '1px solid #2A2A28', cursor: 'pointer', minHeight: 36 }}>
                 Already did it? Log as done
               </button>
             )}
           </>
         ) : (
           <>
-            <p style={{ color: '#888780', fontSize: 14, marginBottom: 8 }}>Recovery day.</p>
-            <p style={{ color: '#888780', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>💡 {restTip}</p>
+            <p style={{ color: '#A3A199', fontSize: 14, marginBottom: 8 }}>Recovery day.</p>
+            <p style={{ color: '#A3A199', fontSize: 13, lineHeight: 1.5, marginBottom: 16 }}>💡 {restTip}</p>
             {confirmLog ? (
               <div style={{ display: 'flex', gap: 8 }}>
-                <button onClick={() => setConfirmLog(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 10, background: '#2A2A28', color: '#888780', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
+                <button onClick={() => setConfirmLog(null)} style={{ flex: 1, padding: '10px 0', borderRadius: 10, background: '#2A2A28', color: '#A3A199', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
                 <button onClick={() => handleLog(confirmLog)} style={{ flex: 2, padding: '10px 0', borderRadius: 10, background: '#0F6E56', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Log {program.routines[confirmLog]?.name}</button>
               </div>
             ) : showLogPicker ? (
@@ -149,10 +149,10 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
                     {r.name}
                   </button>
                 ))}
-                <button onClick={() => setShowLogPicker(false)} style={{ padding: '8px 0', borderRadius: 10, background: 'transparent', color: '#555452', fontSize: 13, border: 'none', cursor: 'pointer' }}>Cancel</button>
+                <button onClick={() => setShowLogPicker(false)} style={{ padding: '8px 0', borderRadius: 10, background: 'transparent', color: '#8A8880', fontSize: 13, border: 'none', cursor: 'pointer' }}>Cancel</button>
               </div>
             ) : (
-              <button onClick={() => setShowLogPicker(true)} style={{ width: '100%', padding: '10px 0', borderRadius: 10, background: 'transparent', color: '#555452', fontSize: 13, border: '1px solid #2A2A28', cursor: 'pointer', minHeight: 36 }}>
+              <button onClick={() => setShowLogPicker(true)} style={{ width: '100%', padding: '10px 0', borderRadius: 10, background: 'transparent', color: '#8A8880', fontSize: 13, border: '1px solid #2A2A28', cursor: 'pointer', minHeight: 36 }}>
                 Log a workout anyway
               </button>
             )}
@@ -163,14 +163,14 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
 
       {/* Weekly strip */}
       <div style={{ marginBottom: 24 }}>
-        <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>This Week</p>
+        <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>This Week</p>
         <div style={{ display: 'flex', gap: 6 }}>
           {[1, 2, 3, 4, 5, 6, 0].map(d => {
             const rId = program.schedule[d]
             const r = program.routines[rId]
             const t = r?.type || 'rest'
             const isToday = d === dow
-            const dot = t === 'rest' ? '#2A2A28' : typeConfig(t).color
+            const dot = t === 'rest' ? '#4A4A46' : typeConfig(t).text
             return (
               <div
                 key={d}
@@ -181,7 +181,7 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
                   border: isToday ? '1px solid #3a3a38' : '1px solid transparent',
                 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 500, color: isToday ? '#F0EEE8' : '#888780' }}>
+                <span style={{ fontSize: 11, fontWeight: 500, color: isToday ? '#F0EEE8' : '#A3A199' }}>
                   {DAY_NAMES[d]}
                 </span>
                 <div style={{ width: 8, height: 8, borderRadius: '50%', background: dot }} />
@@ -191,8 +191,8 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
           })}
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', marginTop: 8 }}>
-          {scheduledTypes.map(t => <Dot key={t} color={typeConfig(t).color} label={typeConfig(t).label} />)}
-          <Dot color="#2A2A28" label="Rest" />
+          {scheduledTypes.map(t => <Dot key={t} color={typeConfig(t).text} label={typeConfig(t).label} />)}
+          <Dot color="#4A4A46" label="Rest" />
         </div>
       </div>
 
@@ -211,10 +211,10 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
         <div style={{ background: '#1C1C1A', borderRadius: 12, border: '1px solid #2A2A28', marginBottom: 24, overflow: 'hidden' }}>
           <div style={{ padding: 16, display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ flexShrink: 0 }}>
-              <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Bodyweight</p>
+              <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Bodyweight</p>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                 <span style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700 }}>{bwCurrent.weight}</span>
-                <span style={{ color: '#888780', fontSize: 13, fontWeight: 600 }}>kg</span>
+                <span style={{ color: '#A3A199', fontSize: 13, fontWeight: 600 }}>kg</span>
               </div>
               {bwDelta !== null && bwDelta !== 0 && (
                 <p style={{ color: bwDelta < 0 ? '#34d399' : '#fbbf24', fontSize: 12, margin: '2px 0 0' }}>
@@ -222,12 +222,12 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
                 </p>
               )}
               {(bwDelta === null || bwDelta === 0) && (
-                <p style={{ color: '#555452', fontSize: 12, margin: '2px 0 0' }}>{fmtDate(bwCurrent.date)}</p>
+                <p style={{ color: '#8A8880', fontSize: 12, margin: '2px 0 0' }}>{fmtDate(bwCurrent.date)}</p>
               )}
             </div>
             {bodyweight.length >= 2 && (
               <div style={{ flex: 1, minWidth: 0 }}>
-                <MiniChart values={bodyweight.map(b => b.weight)} color="#185FA5" height={56} />
+                <MiniChart values={bodyweight.map(b => b.weight)} color="#60a5fa" height={56} />
               </div>
             )}
           </div>
@@ -236,20 +236,20 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
             <>
               <button
                 onClick={() => setShowBwLog(v => !v)}
-                style={{ width: '100%', padding: '10px 16px', background: 'transparent', border: 'none', borderTop: '1px solid #2A2A28', color: '#888780', fontSize: 13, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40 }}
+                style={{ width: '100%', padding: '10px 16px', background: 'transparent', border: 'none', borderTop: '1px solid #2A2A28', color: '#A3A199', fontSize: 13, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40 }}
               >
                 {showBwLog ? 'Hide log' : `View log (${bodyweight.length})`}
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ transform: showBwLog ? 'rotate(180deg)' : 'none', transition: 'transform 200ms' }}><polyline points="6,9 12,15 18,9"/></svg>
               </button>
 
               {showBwLog && (
-                <div style={{ borderTop: '1px solid #2A2A28' }}>
+                <div className="reveal" style={{ borderTop: '1px solid #2A2A28' }}>
                   {bodyweight.slice().reverse().map((b, i, arr) => {
                     const prev = arr[i + 1] // chronologically earlier entry
                     const d = prev ? b.weight - prev.weight : null
                     return (
                       <div key={b.date} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', borderTop: i === 0 ? 'none' : '1px solid #232321' }}>
-                        <span style={{ color: '#888780', fontSize: 13 }}>{fmtFullDate(b.date)}</span>
+                        <span style={{ color: '#A3A199', fontSize: 13 }}>{fmtFullDate(b.date)}</span>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
                           {d !== null && d !== 0 && (
                             <span style={{ color: d < 0 ? '#34d399' : '#fbbf24', fontSize: 12 }}>
@@ -271,19 +271,19 @@ export default function HomeScreen({ activeSession, onResume, onDiscard, onStart
       {/* Today's exercise list preview */}
       {type !== 'rest' && (
         <div>
-          <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>
+          <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>
             Today's Exercises
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {exercises.map((ex, i) => (
               <div key={ex.id} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#1C1C1A', borderRadius: 10, padding: '10px 14px', border: '1px solid #2A2A28' }}>
-                <span style={{ color: '#555452', fontSize: 13, width: 18 }}>{i + 1}</span>
+                <span style={{ color: '#8A8880', fontSize: 13, width: 18 }}>{i + 1}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 500, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ex.name}</p>
                   {ex.swappedFrom && <p style={{ color: '#34d399', fontSize: 12, margin: '2px 0 0' }}>Instead of {ex.swappedFrom}</p>}
                   {ex.unavailable && <p style={{ color: '#fbbf24', fontSize: 12, margin: '2px 0 0' }}>No match at {gym.name}</p>}
                 </div>
-                <span style={{ color: '#888780', fontSize: 12, flexShrink: 0 }}>{ex.sets}×{ex.reps}</span>
+                <span style={{ color: '#A3A199', fontSize: 12, flexShrink: 0 }}>{ex.sets}×{ex.reps}</span>
               </div>
             ))}
           </div>
@@ -297,7 +297,7 @@ function Dot({ color, label }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <div style={{ width: 8, height: 8, borderRadius: '50%', background: color }} />
-      <span style={{ color: '#555452', fontSize: 12 }}>{label}</span>
+      <span style={{ color: '#8A8880', fontSize: 12 }}>{label}</span>
     </div>
   )
 }
@@ -305,9 +305,9 @@ function Dot({ color, label }) {
 function StatCard({ label, value, sub }) {
   return (
     <div style={{ background: '#1C1C1A', borderRadius: 12, padding: 16, border: '1px solid #2A2A28' }}>
-      <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>{label}</p>
+      <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>{label}</p>
       <p style={{ color: '#F0EEE8', fontSize: 24, fontWeight: 700, marginBottom: 2 }}>{value}</p>
-      <p style={{ color: '#555452', fontSize: 12 }}>{sub}</p>
+      <p style={{ color: '#8A8880', fontSize: 12 }}>{sub}</p>
     </div>
   )
 }

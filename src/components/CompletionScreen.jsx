@@ -20,28 +20,28 @@ export default function CompletionScreen({ session, history, onDone }) {
   }, [exercises, history])
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#0F0F0E', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+    <div style={{ minHeight: '100dvh', background: '#0F0F0E', display: 'flex', flexDirection: 'column' }}>
       {/* Hero */}
       <div style={{ padding: '48px 24px 24px', textAlign: 'center' }}>
-        <div style={{ fontSize: 64, marginBottom: 12 }}>💪</div>
+        <div className="pop" style={{ fontSize: 64, marginBottom: 12 }}>💪</div>
         <h1 style={{ color: '#F0EEE8', fontSize: 30, fontWeight: 700, marginBottom: 6 }}>{session.deload ? 'Deload session done!' : 'Workout Done!'}</h1>
-        <p style={{ color: '#888780', fontSize: 15 }}>
+        <p style={{ color: '#A3A199', fontSize: 15 }}>
           {new Date(session.completedAt).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
       </div>
 
       {/* Stats */}
-      <div style={{ padding: '0 16px 20px' }}>
+      <div className="rise" style={{ animationDelay: '120ms', padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
           <Stat value={session.duration} unit="min" label="Duration" color="#14b8a6" />
-          <Stat value={completedExs} unit={`/${exercises.length}`} label="Exercises" color="#185FA5" />
-          <Stat value={totalSets} unit=" sets" label="Total Sets" color="#a855f7" />
+          <Stat value={completedExs} unit={`/${exercises.length}`} label="Exercises" color="#60a5fa" />
+          <Stat value={totalSets} unit=" sets" label="Total Sets" color="#a78bfa" />
         </div>
       </div>
 
       {/* Personal records */}
       {prs.length > 0 && (
-        <div style={{ padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+        <div className="rise" style={{ animationDelay: '220ms', padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
           <div style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.4)', borderRadius: 14, padding: 16 }}>
             <p style={{ color: '#fbbf24', fontSize: 13, fontWeight: 700, margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>🏆 {prs.length} New Personal Record{prs.length !== 1 ? 's' : ''}</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -60,7 +60,7 @@ export default function CompletionScreen({ session, history, onDone }) {
 
       {/* Next time suggestions */}
       {prompts.length > 0 && (
-        <div style={{ padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+        <div className="rise" style={{ animationDelay: '220ms', padding: '0 16px 20px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
           <div style={{ background: 'rgba(15,110,86,0.1)', border: '1px solid rgba(15,110,86,0.3)', borderRadius: 14, padding: 16 }}>
             <p style={{ color: '#34d399', fontSize: 13, fontWeight: 700, margin: '0 0 10px', textTransform: 'uppercase', letterSpacing: '0.08em' }}>📈 Next Workout</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -71,7 +71,7 @@ export default function CompletionScreen({ session, history, onDone }) {
                   </span>
                   <div>
                     <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 500, margin: 0 }}>{p.exerciseName}</p>
-                    <p style={{ color: '#888780', fontSize: 12, margin: '2px 0 0' }}>{p.message}</p>
+                    <p style={{ color: '#A3A199', fontSize: 12, margin: '2px 0 0' }}>{p.message}</p>
                   </div>
                 </div>
               ))}
@@ -81,8 +81,8 @@ export default function CompletionScreen({ session, history, onDone }) {
       )}
 
       {/* Exercise log */}
-      <div style={{ flex: 1, padding: '0 16px 24px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-        <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>Exercise Log</p>
+      <div className="rise" style={{ animationDelay: '300ms', flex: 1, padding: '0 16px 24px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+        <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>Exercise Log</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {exercises.map((ex, i) => {
             const s = session.exerciseStates[i]
@@ -97,14 +97,14 @@ export default function CompletionScreen({ session, history, onDone }) {
                   {complete ? (
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round"><polyline points="20,6 9,17 4,12"/></svg>
                   ) : (
-                    <span style={{ color: '#888780', fontSize: 11 }}>{done}</span>
+                    <span style={{ color: '#A3A199', fontSize: 11 }}>{done}</span>
                   )}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ color: complete ? '#F0EEE8' : '#888780', fontSize: 14, fontWeight: 500, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ex.name}</p>
-                  {summary && <p style={{ color: '#555452', fontSize: 12, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{summary}</p>}
+                  <p style={{ color: complete ? '#F0EEE8' : '#A3A199', fontSize: 14, fontWeight: 500, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ex.name}</p>
+                  {summary && <p style={{ color: '#8A8880', fontSize: 12, margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{summary}</p>}
                 </div>
-                <span style={{ color: complete ? '#22C55E' : '#555452', fontSize: 12, flexShrink: 0 }}>{done}/{total}</span>
+                <span style={{ color: complete ? '#22C55E' : '#8A8880', fontSize: 12, flexShrink: 0 }}>{done}/{total}</span>
               </div>
             )
           })}
@@ -112,7 +112,7 @@ export default function CompletionScreen({ session, history, onDone }) {
       </div>
 
       {/* CTA */}
-      <div style={{ padding: '0 16px 40px', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ padding: '0 16px calc(32px + env(safe-area-inset-bottom))', maxWidth: 480, margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
         <button
           onClick={onDone}
           style={{ width: '100%', padding: '16px 0', borderRadius: 14, background: '#0F6E56', color: '#fff', fontSize: 17, fontWeight: 700, border: 'none', cursor: 'pointer', minHeight: 44 }}
@@ -131,7 +131,7 @@ function Stat({ value, unit, label, color }) {
         <span style={{ color: '#F0EEE8', fontSize: 26, fontWeight: 700 }}>{value}</span>
         <span style={{ color, fontSize: 13, fontWeight: 600 }}>{unit}</span>
       </div>
-      <p style={{ color: '#888780', fontSize: 11, margin: 0 }}>{label}</p>
+      <p style={{ color: '#A3A199', fontSize: 11, margin: 0 }}>{label}</p>
     </div>
   )
 }

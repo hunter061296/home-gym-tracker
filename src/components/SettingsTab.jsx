@@ -5,7 +5,7 @@ import MiniChart from './MiniChart'
 import { DeloadCard } from './Deload'
 import { GymList } from './Gyms'
 import { DELOAD_STYLES } from '../utils/deload'
-import { Choice, FieldLabel } from './ui'
+import { Choice, ConfirmDialog, FieldLabel } from './ui'
 
 const OVERLOAD_LADDER = [
   { n: 1, title: 'Add reps',        body: 'Hit the top of your rep range (e.g. 12 reps) for all sets before moving up.' },
@@ -184,7 +184,7 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: aclMode ? 8 : 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <span style={{ fontSize: 20 }}>🦵</span>
-              <p style={{ color: aclMode ? '#fbbf24' : '#888780', fontSize: 15, fontWeight: 700, margin: 0 }}>
+              <p style={{ color: aclMode ? '#fbbf24' : '#A3A199', fontSize: 15, fontWeight: 700, margin: 0 }}>
                 ACL Mode {aclMode ? 'On' : 'Off'}
               </p>
             </div>
@@ -196,7 +196,7 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
             </button>
           </div>
           {aclMode && (
-            <p style={{ color: '#888780', fontSize: 13, lineHeight: 1.6, margin: 0 }}>
+            <p style={{ color: '#A3A199', fontSize: 13, lineHeight: 1.6, margin: 0 }}>
               Stops you adding squats, lunges and jumps, and flags other knee-heavy exercises. This is general guidance, not medical advice, so follow your physio.
             </p>
           )}
@@ -213,21 +213,21 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
               onChange={e => setBwInput(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && logBodyweight()}
               placeholder={bodyweight.length ? `${bodyweight[bodyweight.length - 1].weight} kg` : 'e.g. 79'}
-              style={{ flex: 1, padding: '10px 14px', borderRadius: 10, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
+              style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 10, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
             />
-            <button onClick={logBodyweight} style={{ padding: '10px 18px', borderRadius: 10, background: '#185FA5', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Log kg</button>
+            <button onClick={logBodyweight} style={{ flexShrink: 0, padding: '10px 18px', borderRadius: 10, background: '#185FA5', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Log kg</button>
           </div>
           {bodyweight.length >= 2 && (
             <>
-              <MiniChart values={bodyweight.map(b => b.weight)} color="#185FA5" />
+              <MiniChart values={bodyweight.map(b => b.weight)} color="#60a5fa" />
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6 }}>
-                <span style={{ color: '#555452', fontSize: 12 }}>{fmtShortDate(bodyweight[0].date)}</span>
-                <span style={{ color: '#888780', fontSize: 12 }}>{bodyweight[bodyweight.length - 1].weight}kg now</span>
+                <span style={{ color: '#8A8880', fontSize: 12 }}>{fmtShortDate(bodyweight[0].date)}</span>
+                <span style={{ color: '#A3A199', fontSize: 12 }}>{bodyweight[bodyweight.length - 1].weight}kg now</span>
               </div>
             </>
           )}
           {bodyweight.length === 1 && (
-            <p style={{ color: '#888780', fontSize: 13, margin: 0 }}>Logged {bodyweight[0].weight}kg. Add another entry to see a trend.</p>
+            <p style={{ color: '#A3A199', fontSize: 13, margin: 0 }}>Logged {bodyweight[0].weight}kg. Add another entry to see a trend.</p>
           )}
         </div>
       </Section>
@@ -252,14 +252,14 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
 
       {/* Progressive overload ladder */}
       <Section title="Progressive Overload Ladder">
-        <p style={{ color: '#888780', fontSize: 13, marginBottom: 12 }}>7 techniques, in order. Work through them before adding weight.</p>
+        <p style={{ color: '#A3A199', fontSize: 13, marginBottom: 12 }}>7 techniques, in order. Work through them before adding weight.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {OVERLOAD_LADDER.map(item => (
             <div key={item.n} style={{ display: 'flex', gap: 12 }}>
               <span style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', background: '#0F6E56', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 700, color: '#fff' }}>{item.n}</span>
               <div>
                 <p style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 600, margin: '0 0 2px' }}>{item.title}</p>
-                <p style={{ color: '#888780', fontSize: 13, margin: 0, lineHeight: 1.5 }}>{item.body}</p>
+                <p style={{ color: '#A3A199', fontSize: 13, margin: 0, lineHeight: 1.5 }}>{item.body}</p>
               </div>
             </div>
           ))}
@@ -270,7 +270,7 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
       <Section title="Nutrition Target">
         <div style={{ background: '#1C1C1A', borderRadius: 10, padding: 14, border: '1px solid #2A2A28' }}>
           <p style={{ color: '#F0EEE8', fontSize: 15, fontWeight: 700, marginBottom: 4 }}>140–175g protein daily</p>
-          <p style={{ color: '#888780', fontSize: 13, margin: 0 }}>Split across 4 meals (~35–44g each). Priority: chicken, eggs, Greek yogurt, cottage cheese, whey.</p>
+          <p style={{ color: '#A3A199', fontSize: 13, margin: 0 }}>Split across 4 meals (~35–44g each). Priority: chicken, eggs, Greek yogurt, cottage cheese, whey.</p>
         </div>
       </Section>
 
@@ -306,7 +306,7 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button
             onClick={testBeep}
-            style={{ padding: '8px 16px', borderRadius: 8, background: '#2A2A28', color: '#888780', border: 'none', cursor: 'pointer', fontSize: 13, minHeight: 36 }}
+            style={{ padding: '8px 16px', borderRadius: 8, background: '#2A2A28', color: '#A3A199', border: 'none', cursor: 'pointer', fontSize: 13, minHeight: 36 }}
           >
             Test beep 🔔
           </button>
@@ -325,20 +325,14 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
         )}
 
         {/* Per-category rest times */}
-        <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', margin: '20px 0 10px' }}>Default rest times</p>
+        <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', margin: '20px 0 10px' }}>Default rest times</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {Object.entries(CAT_LABELS).map(([cat, label]) => (
             <div key={cat} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ color: '#F0EEE8', fontSize: 14 }}>{label}</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <input
-                  type="number"
-                  min={10} max={300}
-                  value={timerSettings.restTimes[cat]}
-                  onChange={e => updateRestTime(cat, e.target.value)}
-                  style={{ width: 60, padding: '6px 10px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none' }}
-                />
-                <span style={{ color: '#888780', fontSize: 13 }}>sec</span>
+<RestInput label={`${label} rest seconds`} value={timerSettings.restTimes[cat]} onChange={v => updateRestTime(cat, v)} />
+                <span style={{ color: '#A3A199', fontSize: 13 }}>sec</span>
               </div>
             </div>
           ))}
@@ -347,15 +341,15 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
 
       {/* Weight quick-pick increments */}
       <Section title="Weight Quick-Pick">
-        <p style={{ color: '#888780', fontSize: 13, marginBottom: 12 }}>Tap these chips during a workout to fill a set's weight. Customize them to match your dumbbells.</p>
+        <p style={{ color: '#A3A199', fontSize: 13, marginBottom: 12 }}>Tap these chips during a workout to fill a set's weight. Customize them to match your dumbbells.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {plateIncrements.map(inc => (
             <span key={inc} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 6px 6px 12px', borderRadius: 16, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14 }}>
               {inc}
-              <button onClick={() => removeIncrement(inc)} aria-label={`Remove ${inc}kg`} style={{ width: 20, height: 20, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 14, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
+              <button onClick={() => removeIncrement(inc)} aria-label={`Remove ${inc}kg`} style={{ width: 20, height: 20, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#A3A199', fontSize: 14, lineHeight: 1, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
             </span>
           ))}
-          {!plateIncrements.length && <span style={{ color: '#555452', fontSize: 13 }}>No values yet — add some below.</span>}
+          {!plateIncrements.length && <span style={{ color: '#8A8880', fontSize: 13 }}>No values yet — add some below.</span>}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <input
@@ -364,15 +358,15 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
             onChange={e => setIncInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && addIncrement()}
             placeholder="e.g. 17.5"
-            style={{ flex: 1, padding: '10px 14px', borderRadius: 10, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
+            style={{ flex: 1, minWidth: 0, padding: '10px 14px', borderRadius: 10, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 15, outline: 'none', boxSizing: 'border-box' }}
           />
-          <button onClick={addIncrement} style={{ padding: '10px 18px', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Add</button>
+          <button onClick={addIncrement} style={{ flexShrink: 0, padding: '10px 18px', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Add</button>
         </div>
       </Section>
 
       {/* Backup & Restore */}
       <Section title="Backup & Restore">
-        <p style={{ color: '#888780', fontSize: 13, marginBottom: 12 }}>Your data lives only on this device. Export a backup regularly — and to move to a new phone.</p>
+        <p style={{ color: '#A3A199', fontSize: 13, marginBottom: 12 }}>Your data lives only on this device. Export a backup regularly — and to move to a new phone.</p>
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={handleExport} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#0F6E56', color: '#fff', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Export backup</button>
           <button onClick={() => fileInputRef.current?.click()} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 14, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Import backup</button>
@@ -392,16 +386,13 @@ export default function SettingsTab({ gyms, activeGymId, onSaveGym, onDeleteGym,
 
       {/* Confirm reset */}
       {confirmReset && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.75)', padding: '0 24px' }}>
-          <div style={{ width: '100%', maxWidth: 360, background: '#1C1C1A', borderRadius: 16, padding: 24, border: '1px solid #2A2A28' }}>
-            <h3 style={{ color: '#F0EEE8', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Reset program?</h3>
-            <p style={{ color: '#888780', fontSize: 14, marginBottom: 24 }}>All your exercise customisations will be lost. History is kept.</p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setConfirmReset(false)} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#2A2A28', color: '#F0EEE8', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Cancel</button>
-              <button onClick={() => { onResetProgram(); setConfirmReset(false) }} style={{ flex: 1, padding: '12px 0', borderRadius: 10, background: '#DC2626', color: '#fff', fontSize: 15, fontWeight: 600, border: 'none', cursor: 'pointer', minHeight: 44 }}>Reset</button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title="Reset program?"
+          body="All your exercise customisations will be lost. History is kept."
+          confirmLabel="Reset"
+          onConfirm={() => { onResetProgram(); setConfirmReset(false) }}
+          onClose={() => setConfirmReset(false)}
+        />
       )}
     </div>
   )
@@ -417,9 +408,24 @@ function fmtShortDate(dateStr) {
 function Section({ title, children }) {
   return (
     <div style={{ marginBottom: 28 }}>
-      <p style={{ color: '#888780', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>{title}</p>
+      <p style={{ color: '#A3A199', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 12 }}>{title}</p>
       {children}
     </div>
+  )
+}
+
+// Keeps what is being typed, so the number can be cleared and retyped. Under 10 isn't saved.
+function RestInput({ label, value, onChange }) {
+  const [draft, setDraft] = useState(null)
+  return (
+    <input
+      inputMode="numeric"
+      aria-label={label}
+      value={draft ?? value}
+      onChange={e => { setDraft(e.target.value); onChange(e.target.value) }}
+      onBlur={() => setDraft(null)}
+      style={{ width: 64, padding: '8px 10px', borderRadius: 8, background: '#0F0F0E', border: '1px solid #2A2A28', color: '#F0EEE8', fontSize: 14, textAlign: 'center', outline: 'none' }}
+    />
   )
 }
 
@@ -428,7 +434,7 @@ function Toggle({ label, checked, onChange, hint }) {
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid #2A2A28' }}>
       <div>
         <span style={{ color: '#F0EEE8', fontSize: 14 }}>{label}</span>
-        {hint && <span style={{ color: '#555452', fontSize: 12, marginLeft: 8 }}>{hint}</span>}
+        {hint && <span style={{ color: '#8A8880', fontSize: 12, marginLeft: 8 }}>{hint}</span>}
       </div>
       <button
         onClick={() => onChange(!checked)}

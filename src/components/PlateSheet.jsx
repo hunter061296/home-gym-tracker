@@ -25,8 +25,8 @@ export default function PlateSheet({ weight, onClose }) {
       <input inputMode="decimal" aria-label="Total weight" value={target} onChange={e => setTarget(e.target.value)} style={{ ...inputStyle, fontSize: 22, fontWeight: 700 }} />
 
       <div aria-hidden style={{ display: 'flex', alignItems: 'center', height: 104, margin: '16px 0 8px' }}>
-        <div style={{ width: 36, height: 8, background: '#888780', borderRadius: 2 }} />
-        <div style={{ width: 8, height: 24, background: '#888780', borderRadius: 2, marginRight: 3 }} />
+        <div style={{ width: 36, height: 8, background: '#A3A199', borderRadius: 2 }} />
+        <div style={{ width: 8, height: 24, background: '#A3A199', borderRadius: 2, marginRight: 3 }} />
         {goal >= bar && perSide.map((p, i) => (
           <div key={i} style={{ width: 30, height: HEIGHT[p] || 40, marginRight: 3, borderRadius: 5, background: '#0F6E56', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{p}</div>
         ))}

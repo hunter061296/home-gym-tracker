@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { DEFAULT_OVERLOAD } from '../data/defaultProgram'
 import { repsToProgress } from '../utils/sets'
 import { measureFor } from '../services/localExercises'
+import { Sheet, Btn } from './ui'
 
 export default function EditExerciseModal({ exercise, onSave, onClose }) {
   const measure = measureFor(exercise)
@@ -29,9 +30,11 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
   const [poRepRangeMin, setPoRepRangeMin] = useState(String(overload.repRangeMin ?? parsedRange?.min ?? 6))
   const [poRepRangeMax, setPoRepRangeMax] = useState(String(overload.repRangeMax ?? parsedRange?.max ?? 12))
 
+  const parsedSets = parseInt(sets, 10)
+  const validSets = parsedSets >= 1 && parsedSets <= 6
+
   const handleSave = () => {
-    const parsedSets = parseInt(sets, 10)
-    if (isNaN(parsedSets) || parsedSets < 1 || parsedSets > 6) return
+    if (!validSets) return
     const parsedRest = restSeconds ? parseInt(restSeconds, 10) : undefined
     const parsedWeightInc = parseFloat(poWeightIncrement)
     const parsedRepsInc = parseInt(poRepIncrement, 10)
@@ -59,26 +62,7 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
   }
 
   return (
-    <div
-      style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', background: 'rgba(0,0,0,0.75)' }}
-      onClick={onClose}
-    >
-      <div
-        style={{ width: '100%', maxWidth: 480, background: '#1C1C1A', borderRadius: '16px 16px 0 0', padding: '20px 20px 40px', border: '1px solid #2A2A28', maxHeight: '90vh', overflowY: 'auto' }}
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Handle */}
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
-          <div style={{ width: 36, height: 4, borderRadius: 4, background: '#2A2A28' }} />
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-          <h2 style={{ color: '#F0EEE8', fontSize: 18, fontWeight: 700, margin: 0 }}>Edit Exercise</h2>
-          <button onClick={onClose} style={{ width: 36, height: 36, borderRadius: '50%', background: '#2A2A28', border: 'none', color: '#888780', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>×</button>
-        </div>
-
-        <p style={{ color: '#888780', fontSize: 14, marginBottom: 20 }}>{exercise.name}</p>
-
+    <Sheet title="Edit exercise" sub={exercise.name} onClose={onClose}>
         <Field label="Sets (1–6)">
           <input
             type="number"
@@ -135,7 +119,7 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
         {measure !== 'cardio' && <div style={{ marginBottom: 16, padding: '14px 14px 10px', borderRadius: 12, background: '#0F0F0E', border: poEnabled ? '1px solid #0F6E56' : '1px solid #2A2A28' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: poEnabled ? 12 : 0 }}>
             <label style={{ color: '#F0EEE8', fontSize: 14, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={poEnabled ? '#34d399' : '#888780'} strokeWidth="2" strokeLinecap="round">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={poEnabled ? '#34d399' : '#A3A199'} strokeWidth="2" strokeLinecap="round">
                 <polyline points="22,7 13.5,15.5 8.5,10.5"/>
                 <polyline points="18,7 13.5,11.5 8.5,6.5"/>
               </svg>
@@ -157,7 +141,7 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
             </button>
           </div>
 
-          {poEnabled && measure === 'time' && <p style={{ color: '#888780', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>Adds 5 seconds once every set reaches the target.</p>}
+          {poEnabled && measure === 'time' && <p style={{ color: '#A3A199', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>Adds 5 seconds once every set reaches the target.</p>}
           {poEnabled && measure === 'reps' && (
             <div>
               {/* Overload strategy: weight_first / reps_first / manual */}
@@ -236,13 +220,13 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
               )}
 
               {poStrategy === 'manual' && (
-                <p style={{ color: '#888780', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>
+                <p style={{ color: '#A3A199', fontSize: 13, margin: '0 0 6px', lineHeight: 1.4 }}>
                   You handle progression manually — no automatic suggestions.
                 </p>
               )}
 
               {poStrategy !== 'manual' && (
-                <p style={{ color: '#555452', fontSize: 12, margin: '0 0 6px', lineHeight: 1.4 }}>
+                <p style={{ color: '#8A8880', fontSize: 12, margin: '0 0 6px', lineHeight: 1.4 }}>
                   {poStrategy === 'weight_first'
                     ? `Adds ${poWeightIncrement || '2.5'}kg once every set reaches ${repsToProgress({ reps, progressiveOverload: { type: 'weight_first' } })} reps. Otherwise the weight stays the same.`
                     : `Adds ${poRepIncrement || '1'} rep at a time. Once every set reaches ${poRepRangeMax || '12'}, the weight goes up and reps drop to ${poRepRangeMin || '6'}.`
@@ -253,14 +237,8 @@ export default function EditExerciseModal({ exercise, onSave, onClose }) {
           )}
         </div>}
 
-        <button
-          onClick={handleSave}
-          style={{ width: '100%', padding: '14px 0', borderRadius: 12, background: '#0F6E56', color: '#fff', fontSize: 16, fontWeight: 700, border: 'none', cursor: 'pointer', minHeight: 44, marginTop: 4 }}
-        >
-          Save Changes
-        </button>
-      </div>
-    </div>
+        <Btn kind="primary" disabled={!validSets} onClick={handleSave} style={{ marginTop: 4 }}>{validSets ? 'Save changes' : 'Sets must be 1 to 6'}</Btn>
+    </Sheet>
   )
 }
 
@@ -272,7 +250,7 @@ function StrategyBtn({ label, active, onClick }) {
         flex: 1, padding: '8px 0', borderRadius: 8,
         border: `1px solid ${active ? '#0F6E56' : '#2A2A28'}`,
         background: active ? 'rgba(15,110,86,0.2)' : 'transparent',
-        color: active ? '#34d399' : '#888780',
+        color: active ? '#34d399' : '#A3A199',
         fontSize: 12, fontWeight: 600, cursor: 'pointer', minHeight: 38, lineHeight: 1.2,
       }}
     >
@@ -285,8 +263,8 @@ function Field({ label, hint, children }) {
   return (
     <div style={{ marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-        <label style={{ color: '#888780', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</label>
-        {hint && <span style={{ color: '#555452', fontSize: 11 }}>{hint}</span>}
+        <label style={{ color: '#A3A199', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{label}</label>
+        {hint && <span style={{ color: '#8A8880', fontSize: 11 }}>{hint}</span>}
       </div>
       {children}
     </div>

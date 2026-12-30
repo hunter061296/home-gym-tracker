@@ -7,10 +7,12 @@
   box-sizing: border-box;
 }
 
-html, body, #root {
-  height: 100%;
+/* The page itself is the only thing that scrolls behind pop-ups. */
+html {
+  background-color: #0F0F0E;
   overscroll-behavior: none;
 }
+html.locked, html.locked body { overflow: hidden; }
 
 body {
   background-color: #0F0F0E;
@@ -22,14 +24,70 @@ body {
 
 p, h1, h2, h3 { margin: 0; }
 
-@keyframes shimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position:  200% 0; }
+/* ── Touch feedback ── */
+button {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: scale 120ms ease-out, background-color 180ms, border-color 180ms, color 180ms, opacity 180ms;
+}
+button:active:not(:disabled) { scale: 0.96; }
+button:focus-visible, a:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+input:focus, select:focus, textarea:focus { border-color: #34d399 !important; }
+
+/* Rows of chips scroll sideways and run to the screen edge, so it shows there are more */
+.hscroll {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  scroll-padding-inline: 16px;
 }
 
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
+/* ── Pop-ups ── */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+  animation: fadeIn 180ms ease-out;
+  transition: opacity 180ms ease-in;
+}
+.sheet { animation: slideUp 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.dialog { animation: popIn 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.scroll-area {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+/* ── Motion ── */
+.screen { animation: riseIn 220ms ease-out; }
+.reveal { animation: revealDown 200ms ease-out; }
+.pop { animation: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.rise { animation: riseIn 360ms ease-out backwards; }
+.skeleton {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #1C1C1A 25%, #2A2A28 50%, #1C1C1A 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes slideUp { from { transform: translateY(100%); } }
+@keyframes popIn { from { opacity: 0; transform: scale(0.94); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(8px); } }
+@keyframes revealDown { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes tick { 40% { transform: scale(1.18); } }
+
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 /* Exercise photo toggle animation (2-frame flip like a GIF) */
@@ -42,12 +100,6 @@ p, h1, h2, h3 { margin: 0; }
   50%, 100% { opacity: 1; }
 }
 
-/* Rest timer */
-@keyframes slideUp {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
-}
-
 /* Card glow pulse when rest ends */
 @keyframes cardPulse {
   0%, 100% { box-shadow: 0 0 0 2px #0F6E56, 0 0 24px rgba(15,110,86,0.35); }
@@ -58,6 +110,15 @@ p, h1, h2, h3 { margin: 0; }
 @keyframes setGlow {
   0%, 100% { box-shadow: 0 0 0 0   rgba(15,110,86,0.6); }
   50%       { box-shadow: 0 0 0 6px rgba(15,110,86,0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
 }
 
 input[type="text"], input[type="number"] {

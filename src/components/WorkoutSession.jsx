@@ -6,6 +6,8 @@ import ExerciseSearchModal from './ExerciseSearchModal'
 import { toProgramExercise, isAvailable } from '../utils/gymPlan'
 import { startingState } from '../utils/session'
 import { supersetGroups, removeFromList } from '../utils/supersets'
+import { Dialog } from './ui'
+import { closeTopOverlay, guardBack } from '../utils/overlays'
 import { typeConfig } from '../data/defaultProgram'
 import { loadTimerSettings } from '../services/storage'
 import { getDefaultRestTime } from '../data/timerCategories'
@@ -15,9 +17,7 @@ import { isExerciseComplete, doneCount, getLastPerformance, getProgressionPrompt
 export default function WorkoutSession({ session, history, plateIncrements, aclMode, gym, onRememberSwap, onUpdate, onComplete, onLeave, onDiscard }) {
   const [confirmExit, setConfirmExit] = useState(false)
   const [timerState, setTimerState] = useState(null)
-  const [, setRenderTick] = useState(0)
   const [pulseExId, setPulseExId] = useState(null)
-  const [elapsed, setElapsed] = useState(0)
   const [swapIdx, setSwapIdx] = useState(null)
   const [adding, setAdding] = useState(false)
   const timerRef = useRef(null)
@@ -56,34 +56,21 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     }
   }, [])
 
-  // Session elapsed timer — updates every second
-  useEffect(() => {
-    const id = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - session.startTime) / 1000))
-    }, 1000)
-    return () => clearInterval(id)
-  }, [])
-
   // Intercept Android hardware back button — show exit dialog instead of quitting
-  // Use window.history explicitly: the `history` prop (workout log) shadows the global.
   useEffect(() => {
-    window.history.pushState({ workoutActive: true }, '')
-
+    guardBack()
     const handlePop = () => {
-      setConfirmExit(prev => {
-        if (prev) {
-          // Dialog already open — back button closes it; re-push so next back still works
-          window.history.pushState({ workoutActive: true }, '')
-          return false
-        }
-        // Open dialog and push so another back press can dismiss it
-        window.history.pushState({ workoutActive: true }, '')
-        return true
-      })
+      guardBack()
+      if (!closeTopOverlay()) setConfirmExit(true)
     }
-
     window.addEventListener('popstate', handlePop)
     return () => window.removeEventListener('popstate', handlePop)
+  }, [])
+
+  // Resuming: carry on at the first exercise that isn't finished
+  useEffect(() => {
+    const next = session.exerciseStates.findIndex(s => !isExerciseComplete(s))
+    if (setsDone > 0 && next > 0) scrollToExercise(next, 'auto')
   }, [])
 
   // Stable countdown interval — runs for the lifetime of this component
@@ -104,12 +91,10 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
 
         const exId = t.exerciseId
         setTimeout(() => {
-          setTimerState(null)
+          setTimerState(s => (s?.finished ? null : s)) // unless another rest has started
           setPulseExId(exId)
           setTimeout(() => setPulseExId(null), 3000)
         }, 1500)
-      } else {
-        setRenderTick(n => n + 1)
       }
     }, 250)
     return () => clearInterval(id)
@@ -152,7 +137,7 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
     })
   }
 
-  const scrollToExercise = (i) => document.getElementById(`exercise-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const scrollToExercise = (i, behavior = 'smooth') => document.getElementById(`exercise-${i}`)?.scrollIntoView({ behavior, block: 'start' })
 
   const adjustTimer = (delta) => {
     setTimerState(s => {
@@ -225,25 +210,25 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
   return (
     <div style={{ minHeight: '100dvh', background: '#0F0F0E' }}>
       {/* Sticky header */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 40, background: '#0F0F0E', borderBottom: timerState?.sheetOpen ? 'none' : '1px solid #2A2A28' }}>
-        <div style={{ padding: '14px 16px 10px' }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 40, background: '#0F0F0E', borderBottom: '1px solid #2A2A28', paddingTop: 'env(safe-area-inset-top)' }}>
+        <div style={{ padding: '10px 16px 10px', maxWidth: 480, margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <button
               onClick={() => setConfirmExit(true)}
-              style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#888780', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 8px 4px 0', fontSize: 14, minHeight: 44 }}
+              style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 4, color: '#A3A199', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 8px 4px 0', fontSize: 14, minHeight: 44 }}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15,18 9,12 15,6"/></svg>
               Exit
             </button>
             <div style={{ textAlign: 'center' }}>
               <h2 style={{ color: '#F0EEE8', fontSize: 16, fontWeight: 700, margin: 0 }}>{typeLabel}</h2>
-              <p style={{ color: session.deload ? '#60a5fa' : '#888780', fontSize: 12, margin: 0 }}>{session.deload ? 'Deload · ' : ''}{session.gymName || session.date}</p>
-              <p style={{ color: '#60a5fa', fontSize: 13, fontWeight: 600, margin: '2px 0 0' }}>
-                ⏱ {formatElapsed(elapsed)}
+              <p style={{ color: session.deload ? '#60a5fa' : '#A3A199', fontSize: 12, margin: 0 }}>{session.deload ? 'Deload · ' : ''}{session.gymName || session.date}</p>
+              <p style={{ color: '#60a5fa', fontSize: 13, fontWeight: 600, margin: '2px 0 0', fontVariantNumeric: 'tabular-nums' }}>
+                ⏱ <Elapsed since={session.startTime} />
               </p>
             </div>
-            <div style={{ background: typeColor, color: '#fff', fontSize: 13, fontWeight: 700, padding: '4px 12px', borderRadius: 20 }}>
-              {completedCount}/{exercises.length}
+            <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>
+              <span style={{ background: typeColor, color: '#fff', fontSize: 13, fontWeight: 700, padding: '4px 12px', borderRadius: 20 }}>{completedCount}/{exercises.length}</span>
             </div>
           </div>
           {/* Progress bar */}
@@ -252,22 +237,12 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
           </div>
         </div>
 
-        {/* Mini timer bar — lives below progress bar */}
-        {timerState && !timerState.sheetOpen && (
-          <RestTimer
-            timerState={timerState}
-            onSkip={skipTimer}
-            onAdjust={adjustTimer}
-            onPreset={presetTimer}
-            onToggleSheet={toggleSheet}
-          />
-        )}
       </div>
 
       {/* Exercise cards */}
-      <div style={{ padding: '16px 16px 32px', maxWidth: 480, margin: '0 auto' }}>
+      <div style={{ padding: '16px 16px calc(72px + env(safe-area-inset-bottom))', maxWidth: 480, margin: '0 auto' }}>
         {exercises.map((exercise, i) => (
-          <div key={exercise.id} id={`exercise-${i}`} style={{ scrollMarginTop: 110 }}>
+          <div key={exercise.id} id={`exercise-${i}`} style={{ scrollMarginTop: 'calc(120px + env(safe-area-inset-top))' }}>
           <ExerciseCard
             exercise={exercise}
             state={session.exerciseStates[i]}
@@ -296,7 +271,7 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
           </button>
         ) : (
           <div style={{ textAlign: 'center', paddingBottom: 32 }}>
-            <p style={{ color: '#888780', fontSize: 14, margin: '0 0 12px' }}>
+            <p style={{ color: '#A3A199', fontSize: 14, margin: '0 0 12px' }}>
               {exercises.length - completedCount} exercise{exercises.length - completedCount !== 1 ? 's' : ''} remaining
             </p>
             {setsDone > 0 && (
@@ -311,8 +286,7 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
         )}
       </div>
 
-      {/* Rest timer full sheet */}
-      {timerState?.sheetOpen && (
+      {timerState && (
         <RestTimer
           timerState={timerState}
           onSkip={skipTimer}
@@ -329,21 +303,26 @@ export default function WorkoutSession({ session, history, plateIncrements, aclM
 
       {/* Exit confirm */}
       {confirmExit && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.75)', padding: '0 24px' }}>
-          <div style={{ width: '100%', maxWidth: 360, background: '#1C1C1A', borderRadius: 16, padding: 24, border: '1px solid #2A2A28' }}>
-            <h3 style={{ color: '#F0EEE8', fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Leave workout?</h3>
-            <p style={{ color: '#888780', fontSize: 14, marginBottom: 20 }}>Your sets are saved. You can resume from Home.</p>
+        <Dialog title="Leave workout?" body="Your sets are saved. You can resume from Home." onClose={() => setConfirmExit(false)}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <DialogBtn onClick={() => setConfirmExit(false)} background="#0F6E56">Keep going</DialogBtn>
               <DialogBtn onClick={onLeave}>Leave and resume later</DialogBtn>
               {setsDone > 0 && <DialogBtn onClick={() => onComplete(session)}>Finish now</DialogBtn>}
               <DialogBtn onClick={onDiscard} background="transparent" color="#f87171">Discard workout</DialogBtn>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   )
+}
+
+function Elapsed({ since }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick(n => n + 1), 1000)
+    return () => clearInterval(id)
+  }, [])
+  return formatElapsed(Math.max(0, Math.floor((Date.now() - since) / 1000)))
 }
 
 function DialogBtn({ onClick, background = '#2A2A28', color = '#F0EEE8', children }) {
@@ -357,7 +336,7 @@ function DialogBtn({ onClick, background = '#2A2A28', color = '#F0EEE8', childre
 function fireNotification(t) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return
   const payload = {
-    body: `${t.exerciseName} — time for set ${t.setNumber + 1}`,
+    body: t.setNumber < t.totalSets ? `${t.exerciseName}: time for set ${t.setNumber + 1}` : 'Time for the next exercise',
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     silent: false,
