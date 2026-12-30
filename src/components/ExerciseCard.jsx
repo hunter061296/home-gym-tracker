@@ -7,6 +7,7 @@ import { warmupSets } from '../utils/warmup'
 import { blankSet } from '../utils/session'
 import { fieldsFor, SetField, HoldButton } from './SetFields'
 import PlateSheet from './PlateSheet'
+import { Chip } from './ui'
 import { kneeTag } from '../data/kneeSafety'
 import { getSetEntries, formatSetsSummary, fmtSet } from '../utils/sets'
 
@@ -23,7 +24,7 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
   const doneSets = working.filter(s => s.done).length
   const totalCount = working.length
   const nextSetIdx = sets.findIndex(s => !s.done)
-  const hasWarmup = sets.some(s => s.warmup)
+  const warmups = sets.filter(s => s.warmup)
   const workingIndex = (i) => sets.slice(0, i).filter(s => !s.warmup).length
   const prevFor = (i) => (sets[i].warmup ? null : lastPerformance?.sets?.[workingIndex(i)])
 
@@ -66,10 +67,19 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
 
   const addSet = () => onUpdateState({ ...state, sets: [...sets, blankSet()] })
 
-  const toggleWarmup = () => {
+  // Warm-ups already ticked are kept when asking for a different number
+  const setWarmupCount = (count) => {
+    const kept = count ? warmups.filter(s => s.done).slice(0, count) : []
     const first = working.find(s => !s.done) || working[0]
     const weight = first.weight || lastPerformance?.sets?.find(s => s.weight)?.weight
-    onUpdateState({ ...state, sets: hasWarmup ? working : [...warmupSets(weight, { barbell, bar: loadPlateSettings().bar }), ...sets] })
+    const added = warmupSets(weight, count, { barbell, bar: loadPlateSettings().bar }).slice(kept.length)
+    setActiveSetIdx(null)
+    onUpdateState({ ...state, sets: [...kept, ...added, ...working] })
+  }
+
+  const removeSet = (i) => {
+    setActiveSetIdx(null)
+    onUpdateState({ ...state, sets: sets.filter((_, k) => k !== i) })
   }
 
   const removeLastSet = () => {
@@ -225,6 +235,13 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
           <span style={{ color: '#888780', fontSize: 12 }}>{doneSets}/{totalCount}</span>
         </div>
 
+        {weighted && !allDone && (
+          <div role="group" aria-label="Warm-up sets" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+            <span style={{ flex: 1, color: '#B8B6AE', fontSize: 13 }}>Warm-up sets</span>
+            {[0, 1, 2, 3].map(n => <Chip key={n} active={warmups.length === n} onClick={() => setWarmupCount(n)}>{n}</Chip>)}
+          </div>
+        )}
+
         {/* Column labels */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 0 4px' }}>
           <span style={{ width: 26, color: '#555452', fontSize: 11, textAlign: 'center' }}>#</span>
@@ -245,9 +262,15 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
               <div style={{ width: 26, height: 36, borderRadius: 8, background: s.done ? 'rgba(34,197,94,0.12)' : '#0F0F0E', border: `1px solid ${s.done ? '#22C55E' : isNext ? '#0F6E56' : '#2A2A28'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: s.done ? '#22C55E' : isNext ? '#0F6E56' : '#888780', fontSize: 13, fontWeight: 700, flexShrink: 0 }}>
                 {s.warmup ? 'W' : workingIndex(i) + 1}
               </div>
-              <span style={{ flex: 1, color: '#555452', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {s.warmup ? 'Warm-up' : prev ? fmtSet(prev, true) : '—'}
-              </span>
+              {s.warmup ? (
+                <button onClick={() => removeSet(i)} aria-label={`Remove ${name}`} style={{ flex: 1, minWidth: 0, height: 40, padding: 0, background: 'none', border: 'none', color: '#B8B6AE', fontSize: 13, textAlign: 'left', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                  ✕ Remove
+                </button>
+              ) : (
+                <span style={{ flex: 1, color: '#555452', fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {prev ? fmtSet(prev, true) : '—'}
+                </span>
+              )}
               {fields.map(f => (
                 <SetField key={f.key} field={f} set={s} prev={prev} label={`${f.label}, ${name}`} onChange={patch => updateSet(i, patch)} onFocus={() => setActiveSetIdx(i)} />
               ))}
@@ -312,7 +335,6 @@ export default function ExerciseCard({ exercise, state, lastPerformance, plateIn
 
       {/* Tools, and changes for today only */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: '0 16px 14px' }}>
-        {weighted && !allDone && <button onClick={toggleWarmup} style={changeBtn}>{hasWarmup ? 'Remove warm-up' : '+ Warm-up'}</button>}
         {barbell && <button onClick={() => setPlatesFor(sets[nextSetIdx]?.weight || working[totalCount - 1]?.weight || lastPerformance?.sets?.find(s => s.weight)?.weight || '')} style={changeBtn}>Plates</button>}
         <button onClick={onSwap} style={changeBtn}>⇄ Swap</button>
         {onSkip && !allDone && <button onClick={onSkip} style={changeBtn}>{doneSets ? 'Skip remaining sets' : 'Remove'}</button>}
